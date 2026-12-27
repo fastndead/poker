@@ -138,6 +138,7 @@ export function getUserCardStyle({
     to: {
       opacity: 1,
       ...CARD_PLACEMENTS.BOTTOM_MIDDLE(containerHeight, containerWidth),
+      y: containerHeight / 2 + 54,
     },
   }
 }

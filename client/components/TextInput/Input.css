@@ -1,39 +1,40 @@
-
 @tailwind components;
 
 @layer components {
-  .text-input {
-    & > .upper-side {
-      @apply border border-solid border-grey;
-      transform: skewX(135deg) translateX(12px) translateY(1px);
-      height: 22px;
-      width: calc(100% - 22px);
+  .text-input > .upper-side,
+  .text-input .right-side { display: none; }
 
-    }
-
-    & .right-side-container {
-      @apply flex flex-row; 
-    }
-
-    & .right-side {
-      @apply border border-solid border-grey;
-      transform: skewY(135deg) translateY(-11px) translateX(-1px);
-      width: 23px;
-    }
-
-    & input {
-      @apply border border-solid border-grey text-2xl px-6 py-3 block w-full p-2.5 box-border text-center outline-none transition-all;
-    }
-
-    & .upper-side, .right-side, input {
-      border-image-source:  var(--border-image-animated)
-    }
+  .text-input label {
+    display: block;
+    margin-bottom: 8px;
+    color: #66718e;
+    font-size: 12px;
+    font-weight: 600;
   }
-  
-    .text-input-danger {
-      & input {
-        @apply shadow-danger placeholder-danger focus:shadow-danger;
-     }
 
+  .text-input input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #d7deee;
+    border-radius: 13px;
+    background: #fafbff;
+    color: #34394f;
+    font-size: 16px;
+    line-height: 1.4;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
   }
+
+  .text-input input::placeholder { color: #a0a9bf; }
+
+  .text-input input:focus {
+    border-color: #8597cc;
+    outline: none;
+    box-shadow: 0 0 0 3px #edf0fc;
+  }
+
+  .text-input input[aria-invalid='true'] { border-color: #bf6972; }
 }

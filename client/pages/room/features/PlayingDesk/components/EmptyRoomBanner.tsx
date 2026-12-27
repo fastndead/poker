@@ -1,37 +1,12 @@
-import { animated, useSpring } from '@react-spring/web'
-import React, { useState } from 'react'
+import React from 'react'
 
 export default function EmptyRoomBanner() {
-  const [ref, setRef] = useState<HTMLHeadingElement | null>()
-
-  const [waitForOthersSpring] = useSpring(() => {
-    return {
-      from: {
-        backgroundPositionX: 0,
-      },
-      to: {
-        backgroundPositionX: ref ? ref.offsetWidth * 2 : 1,
-      },
-      config: {
-        duration: 1000,
-      },
-      loop: true,
-    }
-  }, [ref])
-
   return (
-    <animated.h3
-      ref={(newRef) => setRef(newRef)}
-      className='from:20% via:100% to:80% relative -top-40 w-auto bg-gradient-to-r from-grey via-primary-emphasis to-grey bg-200% bg-clip-text text-center font-semibold text-grey'
-      style={{
-        WebkitTextFillColor: 'transparent',
-        WebkitBackgroundClip: 'text',
-        ...waitForOthersSpring,
-      }}
-    >
-      This room is empty
-      <br />
-      Wait for others players to join
-    </animated.h3>
+    <div className='text-center'>
+      <h3 className='font-barriecito text-2xl text-secondary-dark'>Room for your team.</h3>
+      <p className='mt-2 text-xs leading-relaxed text-secondary-dark'>
+        Share the room link and<br />pull up a few more chairs.
+      </p>
+    </div>
   )
 }

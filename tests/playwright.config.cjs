@@ -4,6 +4,7 @@ const path = require('node:path')
 module.exports = defineConfig({
   testDir: '.',
   testMatch: 'room-settings.browser.cjs',
+  outputDir: path.resolve(__dirname, '../test-results'),
   workers: 1,
   retries: 0,
   use: {

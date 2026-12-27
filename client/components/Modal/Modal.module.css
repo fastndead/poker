@@ -1,3 +1,13 @@
 .Modal {
-  z-index: 1000;
+  width: min(440px, calc(100vw - 32px));
+}
+
+.content {
+  padding: 28px;
+}
+
+@media (max-width: 540px) {
+  .content {
+    padding: 22px;
+  }
 }

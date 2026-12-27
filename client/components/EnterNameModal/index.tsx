@@ -67,7 +67,10 @@ export default function EnterNameModal({ isVisible, onClose }: Props) {
         className='pt-6 space-y-6'
       >
         <TextInput
-          placeholder='John Doe'
+          label='Your name'
+          placeholder='What should we call you?'
+          autoComplete='nickname'
+          maxLength={13}
           onChange={handleChangeName}
           value={name}
           validationError={validationError}

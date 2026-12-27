@@ -1,6 +1,5 @@
-import React, { ReactNode } from 'react'
-import CloseModalSvg from 'assets/closeModal.svg'
-import { animated, useTransition } from '@react-spring/web'
+import React, { ReactNode, useEffect, useId, useRef } from 'react'
+import CloseButton from 'components/CloseButton'
 import classNames from 'classnames'
 
 import styles from './Modal.module.css'
@@ -13,54 +12,39 @@ type Props = {
 }
 
 export default function Modal({ className, isVisible, children, title, onClose }: Props) {
-  const overlayTransition = useTransition(isVisible ? true : [], {
-    from: { opacity: 0 },
-    enter: { opacity: 1 },
-    leave: { opacity: 0 },
-  })
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
 
-  const modalTransition = useTransition(isVisible, {
-    from: { opacity: 0, y: -30 },
-    enter: { opacity: 1, y: 0 },
-    leave: { opacity: 0 },
-    config: {
-      tension: 310,
-      friction: 20,
-      mass: 2,
-    },
-  })
+  useEffect(() => {
+    if (isVisible && !ref.current?.open) ref.current?.showModal()
+    if (!isVisible && ref.current?.open) ref.current.close()
+  }, [isVisible])
 
-  return overlayTransition((modalOverlaySpring) => (
-    <animated.div
-      style={{
-        ...modalOverlaySpring,
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      className={classNames('paper-dialog', styles.Modal, className)}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose?.()
       }}
-      className={classNames(
-        'fixed left-0 top-0 flex h-screen w-screen items-center justify-center',
-        styles.Modal
-      )}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose?.()
+      }}
     >
-      {modalTransition((springs) => (
-        <animated.div
-          className={classNames('absolute z-50 rounded-3xl bg-white p-6 shadow-modal', className)}
-          style={{
-            ...springs,
-          }}
-        >
-          <div className='flex h-11 w-full justify-between'>
-            <h3 className='text-2xl font-normal'>{title || ''}</h3>
-            {onClose && (
-              <CloseModalSvg
-                onClick={onClose}
-                className='cursor-pointer'
-              />
-            )}
-          </div>
-          {children}
-        </animated.div>
-      ))}
-
-      <animated.div className='fixed left-0 top-0 z-40 h-screen w-screen bg-modal-grey opacity-70 ' />
-    </animated.div>
-  ))
+      <div className={styles.content}>
+        <div className='flex items-center justify-between gap-4'>
+          <h2
+            id={titleId}
+            className='font-barriecito text-3xl text-primary-dark'
+          >
+            {title || ''}
+          </h2>
+          {onClose && <CloseButton onClick={onClose} />}
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
 }

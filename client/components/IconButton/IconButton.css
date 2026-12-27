@@ -1,31 +1,32 @@
 @tailwind components;
 
 @layer components {
-  .btn-icon {
-    &:hover {
-      & .upper-side, .right-side {
-        @apply bg-secondary-dark transition-all;
-      }
-    }
+  .btn-icon .upper-side,
+  .btn-icon .right-side { display: none; }
 
-    & .upper-side {
-      @apply border border-black border-solid w-12;
-      transform: skewX(135deg) translateX(1px) translateY(1px);
-      height: 10px;
-    }
+  .btn-icon button {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #dce3f3;
+    border-radius: 14px;
+    background: #fffefd;
+    box-shadow: 0 3px 0 #dce3f3;
+    transition: background 150ms ease, transform 150ms ease;
+  }
 
-    & .right-side-container {
-      @apply flex flex-row; 
-    }
+  .btn-icon button:hover {
+    transform: translateY(-2px);
+    background: #e8edfc;
+  }
 
-    & .right-side {
-      @apply border border-black border-solid;
-      transform: skewY(135deg) translateX(-1px) translateY(-5px);
-      width: 10px;
-    }
-
-    & button {
-      @apply outline-0 block w-12 h-12 p-0 flex justify-center items-center border border-solid border-black;
-    }
+  .btn-icon label {
+    margin-top: 8px;
+    color: #6d7da7;
+    font-size: 10px;
+    font-weight: 500;
   }
 }

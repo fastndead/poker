@@ -175,19 +175,19 @@ export default function PlayingCardsInput({ onChange, cards, userValue, name }: 
   return (
     <>
       {name && (
-        <div className='rounded-tl-xl rounded-tr-xl border border-b-0 border-solid border-black bg-light-grey px-5 py-2 text-black'>
+        <div className='my-name'>
           {name}
         </div>
       )}
       <div
-        className='relative bottom-0 w-full md:w-6/12'
+        className='card-tray relative bottom-0 w-full md:w-6/12'
         style={{
           height: '23%',
         }}
       >
         <div
           className={
-            'playing-cards-input-background absolute h-full w-full border-4 border-solid border-primary-idle bg-light-grey md:rounded-lg md:rounded-tl-full md:rounded-tr-full ' +
+            'playing-cards-input-background absolute h-full w-full ' +
             styles.background
           }
         />

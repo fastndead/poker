@@ -15,39 +15,44 @@ export default function MainScreen() {
   const handleSubmit = useHandleSubmit({ name, setValidationError })
 
   return (
-    <div className='relative overflow-hidden px-0 py-12 md:px-16'>
+    <div className='home-page'>
       <CardsDecorations />
-      <h1 className='relative z-50 flex items-center justify-self-center font-barriecito text-3xl text-primary-emphasis md:justify-self-auto'>
+      <h1 className='home-brand'>
         <LogoSvg />
         Planning poker
       </h1>
-      <div className='z-50 m-auto -mt-16 flex min-h-screen w-80 flex-col items-center justify-center'>
+      <main className='home-main'>
         <CardsSpread />
+        <h2 className='home-heading'>A little planning, together.</h2>
+        <p className='home-intro'>Pick a name. Pull up a chair.</p>
         <form
-          className='mt-8'
+          className='home-form'
           onSubmit={handleSubmit}
         >
           <InputAnimated
             validationError={validationError}
             value={name}
             onChange={(e: SyntheticEvent<HTMLInputElement>) => setName(e.currentTarget.value)}
-            className='mt-6'
-            placeholder='User name'
+            label='Your name'
+            autoComplete='nickname'
+            maxLength={13}
+            placeholder='What should we call you?'
           />
           <Button
-            className='relative z-10 mt-2.5'
+            className='mt-4'
             label='Start a new game'
             type='primary'
             htmlType='submit'
           />
           <Button
-            className='relative z-10 mt-2.5'
+            className='mt-3'
             label='Join the room'
             type='secondary'
             onClick={() => setModalVisible(true)}
           />
         </form>
-      </div>
+      </main>
+      <footer className='home-footer'>Small cards. Better conversations.</footer>
       <JoinRoomModal
         isVisible={modalVisible}
         onClose={() => setModalVisible(false)}

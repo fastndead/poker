@@ -5,7 +5,10 @@ import CardWhite from './CardWhite'
 export default function CardsDecorations() {
   return (
     <FloatingProvider>
-      <div className='z-0'>
+      <div
+        className='home-decoration'
+        aria-hidden='true'
+      >
         <CardWhite
           style={{
             position: 'absolute',

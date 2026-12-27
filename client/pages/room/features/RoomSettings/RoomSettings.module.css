@@ -1,30 +1,9 @@
 .dialog {
   width: min(640px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 24px;
-  color: #303b58;
-  background: white;
-  box-shadow: -2px 4px 2px #7893dc;
-  overflow: auto;
-}
-
-.dialog::backdrop {
-  background: rgb(48 59 88 / 45%);
 }
 
 .content {
-  padding: 24px;
-}
-
-.close {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  font-size: 28px;
+  padding: 28px;
 }
 
 .options {
@@ -36,15 +15,18 @@
 .option {
   min-width: 0;
   padding: 16px;
-  border: 2px solid #e7ecfc;
+  border: 1px solid #dfe4f1;
   border-radius: 16px;
   cursor: pointer;
+  background: #fdfdff;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .option:hover,
 .selected {
-  border-color: #7893dc;
-  background: #f4f6ff;
+  border-color: #8597cc;
+  background: #f0f3ff;
+  box-shadow: 0 0 0 1px #8597cc;
 }
 
 .option:focus-within {
@@ -72,32 +54,38 @@
   padding: 0 4px;
   border: 1px solid #aec1f7;
   border-radius: 5px;
-  background: #e7ecfc;
+  background: white;
   font-size: 12px;
   font-weight: 600;
+  box-shadow: 0 2px 0 #e1e6f4;
 }
 
 .cancel,
 .save {
   min-height: 44px;
   padding: 10px 16px;
+  border: 1px solid transparent;
   border-radius: 12px;
   font-weight: 600;
 }
 
-.cancel,
-.close:hover {
-  background: #e7ecfc;
+.cancel {
+  background: #f0f2f9;
+  border-color: #e1e5f0;
 }
 
 .save {
-  background: #6475ac;
+  background: #596ba4;
   color: white;
+  box-shadow: 0 3px 0 #3f5087;
+}
+
+.save:not(:disabled):hover {
+  background: #4b5e99;
 }
 
 .save:disabled,
-.cancel:disabled,
-.close:disabled {
+.cancel:disabled {
   cursor: default;
   opacity: 0.5;
 }

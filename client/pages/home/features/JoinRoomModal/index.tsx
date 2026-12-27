@@ -53,7 +53,7 @@ export default function JoinRoomModal({ isVisible, onClose }: Props) {
     <Modal
       onClose={handleClose}
       isVisible={isVisible}
-      title='Enter the room ID'
+      title='Pull up a chair'
       className=''
     >
       <form
@@ -61,9 +61,10 @@ export default function JoinRoomModal({ isVisible, onClose }: Props) {
         onSubmit={handleSubmit}
       >
         <TextInput 
+          label='Room code'
           value={roomId}
           onChange={handleChange}
-          placeholder='Room ID'
+          placeholder='e.g. AB12'
           validationError={validationError}
         />
         <Button 

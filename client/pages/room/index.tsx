@@ -165,31 +165,29 @@ export function Room() {
   const isMobile = useIsMobile()
 
   return (
-    <div className={'width-screen flex flex-row overflow-hidden'}>
+    <div className='room-shell'>
       {!isMobile && <Sidebar onOpenSettings={() => setIsSettingsVisible(true)} />}
-      <div className={'relative flex h-screen w-full flex-col items-center justify-between'}>
-        <div className='mt-7 flex w-full flex-wrap items-center justify-between gap-3 px-4 md:px-24'>
+      <div className='room-layout'>
+        <header className='room-header'>
           <a href='/'>
-            <h2 className='inline font-barriecito text-2xl text-primary-emphasis sm:text-3xl'>
+            <h2 className='font-barriecito text-3xl text-secondary-dark'>
               Planning poker
             </h2>
           </a>
           <div className='flex items-center gap-3'>
-            <h3 className='inline font-barriecito text-2xl text-primary-emphasis sm:text-3xl'>
-              Room: <span className='emphasis-text font-bangers'>{roomName}</span>
-            </h3>
+            <span className='room-code'>Room <strong>{roomName}</strong></span>
             {isMobile && (
               <button
                 type='button'
                 aria-label='Room settings'
                 onClick={() => setIsSettingsVisible(true)}
-                className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary-idle focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-dark'
+                className='close-button'
               >
                 <SettingsIcon />
               </button>
             )}
           </div>
-        </div>
+        </header>
         <PlayingDesk
           isRevealed={isRevealed}
           players={players}

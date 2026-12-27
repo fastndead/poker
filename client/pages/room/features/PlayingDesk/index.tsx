@@ -79,16 +79,32 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
   }, [canShowAll])
 
   return (
-    <div className='relative flex h-full w-full items-center justify-center'>
+    <div className='table-stage relative flex min-h-0 w-full flex-1 items-center justify-center'>
+      {Boolean(players.length) && (
+        <div className='mobile-players'>
+          {players.map((player) => (
+            <div
+              key={player.id}
+              className='mobile-player'
+            >
+              <span className={player.value ? 'mini-card has-vote' : 'mini-card'}>
+                {player.value ? (isRevealed ? player.value : '?') : '–'}
+              </span>
+              <span>{player.name}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div
         ref={ref}
-        className='-mb-20 flex items-center justify-center rounded-3xl bg-light-grey'
-        style={{
-          width: 366,
-          height: 199,
-        }}
+        className='planning-table'
       >
         {!players.length && <EmptyRoomBanner />}
+        {Boolean(players.length) && !canShowAll && (
+          <p className='text-center text-sm text-secondary-dark'>
+            {userValue ? 'Waiting for the others…' : 'Pick a card. Trust your instinct.'}
+          </p>
+        )}
         {canShowAll && (
           <animated.div
             style={{
@@ -98,7 +114,7 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
             <Button
               htmlType='button'
               type='primary'
-              className='w-72'
+              className='w-56 max-w-full'
               onClick={isRevealed ? onReset : onShowAll}
               label={isRevealed ? 'Next round' : 'Show results'}
             />
@@ -107,7 +123,10 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
       </div>
       {players.map(({ id, name, value }, index) => {
         return (
-          <React.Fragment key={id}>
+          <div
+            key={id}
+            className='desktop-player'
+          >
             <Card
               value={value}
               isRevealed={isRevealed}
@@ -116,25 +135,27 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
               }}
             />
             <animated.div
-              className='absolute flex w-36 items-center justify-center rounded-full border border-solid border-black bg-light-grey py-4 text-black'
+              className='player-name absolute'
               style={{
                 ...playersSprings[index],
               }}
             >
               <span>{name}</span>
             </animated.div>
-          </React.Fragment>
+          </div>
         )
       })}
 
       {userValue && (
-        <Card
-          value={userValue || ''}
-          isRevealed={isRevealed}
-          animationProp={{
-            ...(userCardSpring as unknown as CSSProperties),
-          }}
-        />
+        <div className='desktop-player'>
+          <Card
+            value={userValue || ''}
+            isRevealed={isRevealed}
+            animationProp={{
+              ...(userCardSpring as unknown as CSSProperties),
+            }}
+          />
+        </div>
       )}
     </div>
   )

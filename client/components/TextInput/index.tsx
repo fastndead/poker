@@ -1,7 +1,7 @@
 import { useSpring, animated } from '@react-spring/web'
 import { config } from '@react-spring/web'
 import classNames from 'classnames'
-import React, { HTMLAttributes, ReactEventHandler } from 'react'
+import React, { HTMLAttributes, ReactEventHandler, useId } from 'react'
 import './Input.css'
 
 export interface InputProps extends HTMLAttributes<HTMLDivElement> {
@@ -10,6 +10,9 @@ export interface InputProps extends HTMLAttributes<HTMLDivElement> {
   value?: string
   className?: string
   validationError?: string | null
+  label?: string
+  autoComplete?: string
+  maxLength?: number
 }
 
 export default function TextInput({
@@ -18,8 +21,13 @@ export default function TextInput({
   placeholder,
   onChange,
   className,
+  label,
+  autoComplete,
+  maxLength,
   ...props
 }: InputProps) {
+  const inputId = useId()
+  const errorId = useId()
   const [validationErrorSpring] = useSpring(() => {
     return validationError
       ? {
@@ -38,7 +46,10 @@ export default function TextInput({
       className={classNames('text-input', className)}
       {...props}
     >
+      {label && <label htmlFor={inputId}>{label}</label>}
       <animated.div
+        id={errorId}
+        role='alert'
         className='w-full text-center text-sm text-danger'
         style={{
           ...validationErrorSpring,
@@ -49,12 +60,15 @@ export default function TextInput({
       <div className='upper-side'></div>
       <div className='right-side-container'>
         <input
+          id={inputId}
           placeholder={placeholder}
           onChange={onChange}
           value={value}
-          className={classNames('border-none', 'outline-none', 'text-black', {
-            'text-input-danger': validationError,
-          })}
+          aria-label={label || placeholder}
+          aria-invalid={Boolean(validationError)}
+          aria-describedby={validationError ? errorId : undefined}
+          autoComplete={autoComplete}
+          maxLength={maxLength}
           tabIndex={0}
         />
         <div className='right-side'></div>

@@ -1,6 +1,7 @@
 import React, { FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { CARD_SYSTEMS, CardSystemId } from '../../../../../shared/cardSystems'
 import styles from './RoomSettings.module.css'
+import CloseButton from 'components/CloseButton'
 
 type Props = {
   cardSystemId: CardSystemId
@@ -50,7 +51,7 @@ export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onS
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={`paper-dialog ${styles.dialog}`}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onCancel={(event) => {
@@ -72,15 +73,11 @@ export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onS
           >
             Room settings
           </h2>
-          <button
-            type='button'
+          <CloseButton
             aria-label='Close room settings'
             onClick={onClose}
             disabled={isSaving}
-            className={styles.close}
-          >
-            ×
-          </button>
+          />
         </div>
         <p
           id={descriptionId}

@@ -28,12 +28,20 @@ jobs:
           cache: npm
       - name: Install NPM dependencies
         run: npm ci
-      - name: Lint room settings
+      - name: Lint app changes
         run: >
           npx eslint shared/cardSystems.ts server/index.ts
           client/components/Sidebar/index.tsx client/pages/room/index.tsx
           client/pages/room/constants.ts client/pages/room/features/RoomSettings/index.tsx
           client/pages/room/features/PlayingCardsInput.tsx/index.tsx
+          client/components/CloseButton/index.tsx client/components/Modal/index.tsx
+          client/components/TextInput/index.tsx client/components/EnterNameModal/index.tsx
+          client/pages/home/screens/MainScreen.tsx client/pages/home/Home.tsx
+          client/pages/home/features/InputAnimated/index.tsx
+          client/pages/home/features/JoinRoomModal/index.tsx
+          client/pages/home/components/CardsDecorations.tsx
+          client/pages/room/features/PlayingDesk/index.tsx
+          client/pages/room/features/PlayingDesk/components/EmptyRoomBanner.tsx
       - name: Build
         run: npm run build:client && npm run build:server
       - name: Test room settings synchronization
@@ -58,11 +66,11 @@ jobs:
         run: npm install --no-save --package-lock=false @playwright/test@1.49.1 && npx playwright install --with-deps chromium
       - name: Test desktop and mobile settings
         run: npx playwright test --config tests/playwright.config.cjs
-      - name: Upload browser test failures
-        if: failure()
+      - name: Upload UI screenshots and test results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-test-results
+          name: ui-checks
           path: test-results/
           if-no-files-found: ignore
   semantic_release:

@@ -1,55 +1,54 @@
 @tailwind components;
 
 @layer components {
-
-  .btn-primary {
-    & button {
-      @apply bg-primary-emphasis text-white;
-    }
-
-    &:hover {
-
-      & .upper-side,
-      .right-side {
-        @apply bg-secondary-dark transition-all;
-      }
-    }
+  .btn-base > .upper-side,
+  .btn-base .right-side {
+    display: none;
   }
 
-  .btn-secondary {
-    & button {
-      @apply bg-secondary-light text-primary-emphasis;
-    }
+  .btn-base .right-side-container { display: flex; }
 
-    &:hover {
-
-      & .upper-side,
-      .right-side {
-        @apply bg-primary-emphasis transition-all;
-      }
-    }
+  .btn-base button {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 20px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    transition: background 150ms ease, box-shadow 150ms ease, transform 150ms ease;
   }
 
-  .btn-base {
-    &>.upper-side {
-      @apply border border-black border-solid border-b-0 border-r-0;
-      transform: skewX(135deg) translateX(11px);
-      height: 22px;
-      width: calc(100% - 22px);
-    }
+  .btn-primary button {
+    border-color: #596ba4;
+    background: #697db7;
+    color: white;
+    box-shadow: 0 4px 0 #4c5f96;
+  }
 
-    & .right-side-container {
-      @apply flex flex-row;
-    }
+  .btn-primary button:hover {
+    background: #5e72ad;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 0 #4c5f96;
+  }
 
-    & .right-side {
-      @apply border border-black border-solid border-l-0;
-      transform: skewY(135deg) translateY(-11px);
-      width: 24px;
-    }
+  .btn-secondary button {
+    border-color: #d7dff0;
+    background: #f0f3fc;
+    color: #596ba4;
+    box-shadow: 0 3px 0 #dce3f3;
+  }
 
-    & button {
-      @apply outline-0 text-2xl px-6 py-3 block w-full p-2.5 border border-solid border-black;
-    }
+  .btn-secondary button:hover {
+    background: #e7ecfa;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 #dce3f3;
+  }
+
+  .btn-base button:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #a8b5d7;
   }
 }

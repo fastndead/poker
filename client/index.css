@@ -1,6 +1,8 @@
 body {
   margin: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  color: #34394f;
+  background: #f8f8fc;
   font-family: Inter, Roboto, Oxygen,
     Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;
@@ -15,17 +17,20 @@ code {
 
 @font-face {
   font-family: Inter;
-  src: url('../Inter/Inter-VariableFont_slnt,wght.ttf') format("truetype");
+  src: url('/Inter/Inter-VariableFont_slnt,wght.ttf') format("truetype");
+  font-display: swap;
 }
 
 @font-face {
   font-family: Bangers;
-  src: url('../Bangers/Bangers-Regular.ttf') format("truetype");
+  src: url('/Bangers/Bangers-Regular.ttf') format("truetype");
+  font-display: swap;
 }
 
 @font-face {
   font-family: Barriecito;
-  src: url('../Barriecito/Barriecito-Regular.ttf') format("truetype");
+  src: url('/Barriecito/Barriecito-Regular.ttf') format("truetype");
+  font-display: swap;
 }
 
 @tailwind base;
@@ -36,6 +41,8 @@ code {
   .card {
     @apply rounded-lg bg-secondary-emphasis border border-solid border-primary-emphasis;
 
+    border-radius: 10px;
+    box-shadow: 0 3px 0 #cbd4ed, 0 8px 18px rgb(65 77 120 / 8%);
     height: 80px;
     width: 50px;
   }
@@ -52,16 +59,19 @@ code {
     background: url('./assets/cardBackground.svg');
     background-size: cover;
     background-color: #E7ECFC;
+    box-shadow: 0 3px 0 #cbd4ed, 0 8px 18px rgb(65 77 120 / 8%);
   }
 
   .card-secondary-background {
     background: url('./assets/cardSecondaryBackground.svg');
     background-size: cover;
     background-color: #E7ECFC;
+    box-shadow: 0 3px 0 #cbd4ed, 0 8px 18px rgb(65 77 120 / 8%);
   }
 
   .base-background {
-    background: url('./assets/background.svg');
+    background-image: linear-gradient(rgb(250 249 247 / 85%), rgb(245 246 253 / 84%)),
+      url('./assets/background.svg');
     background-size: cover;
   }
 
