@@ -5,26 +5,50 @@ on:
     branches:
       - master
 
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
-      - name: Cache node_modules
-        uses: actions/cache@v2
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+        uses: actions/checkout@v4
       - name: Install Node.js
-        uses: actions/setup-node@v1
+        uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
+          cache: npm
       - name: Install NPM dependencies
-        run: npm install
+        run: npm ci
+      - name: Lint room settings
+        run: >
+          npx eslint shared/cardSystems.ts server/index.ts
+          client/components/Sidebar/index.tsx client/pages/room/index.tsx
+          client/pages/room/constants.ts client/pages/room/features/RoomSettings/index.tsx
+          client/pages/room/features/PlayingCardsInput.tsx/index.tsx
       - name: Build
-        run: npm run build
+        run: npm run build:client && npm run build:server
+      - name: Test room settings synchronization
+        run: npm test
+      - name: Install browser test tools
+        run: npm install --no-save --package-lock=false @playwright/test@1.49.1 && npx playwright install --with-deps chromium
+      - name: Test desktop and mobile settings
+        run: npx playwright test --config tests/playwright.config.cjs
+      - name: Upload browser test failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: test-results/
+          if-no-files-found: ignore
   semantic_release:
     needs: [build]
     name: Release

@@ -1,6 +1,11 @@
 import Sidebar from 'components/Sidebar'
 import React, { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_CARD_SYSTEM } from './constants'
+import {
+  CARD_SYSTEMS,
+  CardSystemId,
+  DEFAULT_CARD_SYSTEM_ID,
+  SettingsResponse,
+} from '../../../shared/cardSystems'
 import PlayingCardsInput from './features/PlayingCardsInput.tsx'
 import { useNotifications } from 'hooks/useNotifications'
 import PlayingDesk from './features/PlayingDesk'
@@ -9,19 +14,22 @@ import { socket } from 'sockets/socket'
 import { useParams, useNavigate } from 'react-router-dom'
 import EnterNameModal from 'components/EnterNameModal'
 import { useLocalStorage } from 'hooks/useLocalStorage'
-import styles from './Room.module.css'
 import { useIsMobile } from 'hooks/useIsMobile'
+import RoomSettings from './features/RoomSettings'
+import SettingsIcon from 'assets/settings.svg'
 
 export function Room() {
   const { roomName } = useParams<{ roomName: string }>()
   const [players, setPlayers] = useState<Player[]>([])
   const [isRevealed, setIsRevealed] = useState<boolean>(false)
   const [spectatorMode, setSpectatorMode] = useState<boolean>(false)
+  const [cardSystemId, setCardSystemId] = useState<CardSystemId>(DEFAULT_CARD_SYSTEM_ID)
+  const [isSettingsVisible, setIsSettingsVisible] = useState(false)
+  const [userValue, setUserValue] = useState<Player['value']>(null)
   const { addNotification } = useNotifications()
   const navigate = useNavigate()
 
   const [name, setName] = useLocalStorage<string | null>('userName', null)
-  const [id, setId] = useLocalStorage<string | null>('userId', null)
   const [isNameModalVisible, setIsNameModalVisible] = useState(false)
 
   useEffect(() => {
@@ -36,53 +44,107 @@ export function Room() {
   useEffect(() => {
     if (!name) {
       setIsNameModalVisible(true)
-    } else {
+      return
+    }
+
+    const joinRoom = () => {
       socket.emit('mynameis', { name })
-      socket.emit('join', { roomName }).on('business_error', () => navigate('/'))
+      socket.emit('join', { roomName })
+    }
 
-      socket.on(
-        'initial_state',
-        ({ players, id, spectator }: { players: Player[]; spectator: boolean; id: string }) => {
-          setPlayers(players)
-          setSpectatorMode(spectator)
-          setId(id)
-        }
-      )
+    const handleInitialState = ({
+      players,
+      spectator,
+      cardSystemId,
+      isRevealed,
+      userValue,
+    }: {
+      players: Player[]
+      spectator: boolean
+      cardSystemId: CardSystemId
+      isRevealed: boolean
+      userValue: Player['value']
+    }) => {
+      setPlayers(players)
+      setSpectatorMode(spectator)
+      setCardSystemId(cardSystemId)
+      setIsRevealed(isRevealed)
+      setUserValue(userValue)
+    }
 
-      socket.on('update', ({ players }: { players: Player[] }) => {
-        setPlayers(players.filter((player) => player.id !== id))
-      })
+    const handleUpdate = ({ players }: { players: Player[] }) => {
+      setPlayers((previous) => [
+        ...previous.filter((player) => !players.some(({ id }) => player.id === id)),
+        ...players,
+      ])
+    }
 
-      socket.on('player_disconnect', ({ playerId }: { playerId: string }) => {
-        setPlayers((prev) => [...prev].filter((player) => player.id !== playerId))
-        setIsRevealed(false)
-      })
+    const handleDisconnect = ({ playerId }: { playerId: string }) => {
+      setPlayers((previous) => previous.filter((player) => player.id !== playerId))
+    }
 
-      socket.on('player_voted', ({ value, playerId }: { value: string; playerId: string }) => {
-        setPlayers((prev) => {
-          return [...prev].map((player) => (player.id === playerId ? { ...player, value } : player))
-        })
-      })
-
-      socket.on('show_all', () => {
-        setIsRevealed(true)
-      })
-
-      socket.on('reset', () => {
-        setIsRevealed(false)
-        setPlayers((prev) => {
-          return [...prev].map((player) => ({ ...player, value: null }))
-        })
-        setUserValue(null)
+    const handleVote = ({ value, playerId }: { value: Player['value']; playerId: string }) => {
+      setPlayers((previous) => {
+        return previous.map((player) => (player.id === playerId ? { ...player, value } : player))
       })
     }
+
+    const handleShowAll = () => setIsRevealed(true)
+
+    const handleReset = () => {
+      setIsRevealed(false)
+      setPlayers((previous) => previous.map((player) => ({ ...player, value: null })))
+      setUserValue(null)
+    }
+
+    const handleSettingsChanged = ({ cardSystemId }: { cardSystemId: CardSystemId }) => {
+      setCardSystemId(cardSystemId)
+      handleReset()
+    }
+
+    const handleBusinessError = () => navigate('/')
+    socket.on('connect', joinRoom)
+    socket.on('initial_state', handleInitialState)
+    socket.on('update', handleUpdate)
+    socket.on('player_disconnect', handleDisconnect)
+    socket.on('player_voted', handleVote)
+    socket.on('show_all', handleShowAll)
+    socket.on('reset', handleReset)
+    socket.on('settings_changed', handleSettingsChanged)
+    socket.on('business_error', handleBusinessError)
+    if (socket.connected) joinRoom()
 
     return () => {
+      socket.off('connect', joinRoom)
+      socket.off('initial_state', handleInitialState)
+      socket.off('update', handleUpdate)
+      socket.off('player_disconnect', handleDisconnect)
+      socket.off('player_voted', handleVote)
+      socket.off('show_all', handleShowAll)
+      socket.off('reset', handleReset)
+      socket.off('settings_changed', handleSettingsChanged)
+      socket.off('business_error', handleBusinessError)
       socket.emit('leave', { roomId: roomName })
     }
-  }, [name, roomName, isNameModalVisible])
+  }, [name, roomName, navigate])
 
-  const [userValue, setUserValue] = useState<Player['value']>(null)
+  const handleSaveSettings = useCallback((cardSystemId: CardSystemId) => {
+    return new Promise<void>((resolve, reject) => {
+      socket.timeout(5000).emit(
+        'update_settings',
+        { cardSystemId },
+        (error: Error | null, response: SettingsResponse) => {
+          if (error) {
+            reject(new Error('Could not reach the room. Check your connection and try again.'))
+          } else if (!response.ok) {
+            reject(new Error(response.error))
+          } else {
+            resolve()
+          }
+        }
+      )
+    })
+  }, [])
 
   const handleUserCardChange = useCallback(
     (value: Player['value']) => {
@@ -104,17 +166,29 @@ export function Room() {
 
   return (
     <div className={'width-screen flex flex-row overflow-hidden'}>
-      {!isMobile && <Sidebar />}
+      {!isMobile && <Sidebar onOpenSettings={() => setIsSettingsVisible(true)} />}
       <div className={'relative flex h-screen w-full flex-col items-center justify-between'}>
-        <div className='mt-7 flex w-full justify-between px-2 md:px-24'>
+        <div className='mt-7 flex w-full flex-wrap items-center justify-between gap-3 px-4 md:px-24'>
           <a href='/'>
-            <h2 className='inline font-barriecito text-3xl text-primary-emphasis'>
+            <h2 className='inline font-barriecito text-2xl text-primary-emphasis sm:text-3xl'>
               Planning poker
             </h2>
           </a>
-          <h3 className='inline font-barriecito text-3xl text-primary-emphasis'>
-            Room: <span className='emphasis-text font-bangers'>{roomName}</span>
-          </h3>
+          <div className='flex items-center gap-3'>
+            <h3 className='inline font-barriecito text-2xl text-primary-emphasis sm:text-3xl'>
+              Room: <span className='emphasis-text font-bangers'>{roomName}</span>
+            </h3>
+            {isMobile && (
+              <button
+                type='button'
+                aria-label='Room settings'
+                onClick={() => setIsSettingsVisible(true)}
+                className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary-idle focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-dark'
+              >
+                <SettingsIcon />
+              </button>
+            )}
+          </div>
         </div>
         <PlayingDesk
           isRevealed={isRevealed}
@@ -128,10 +202,18 @@ export function Room() {
             name={name as string}
             onChange={handleUserCardChange}
             userValue={userValue}
-            cards={DEFAULT_CARD_SYSTEM}
+            cards={CARD_SYSTEMS[cardSystemId].cards}
           />
         )}
       </div>
+      {isSettingsVisible && (
+        <RoomSettings
+          cardSystemId={cardSystemId}
+          spectatorMode={spectatorMode}
+          onClose={() => setIsSettingsVisible(false)}
+          onSave={handleSaveSettings}
+        />
+      )}
       <EnterNameModal
         isVisible={isNameModalVisible}
         onClose={(inputName: string) => {

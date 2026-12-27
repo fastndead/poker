@@ -14,7 +14,6 @@ type Props = {
 // todo i really wish i would refactor this shit, but for now it works
 const MAX_Y_VALUE = 1
 const MAX_ROTATE_VALUE = 30
-const MAX_X_VALUE = 230
 function getValue({
   maxValue,
   isCenter,
@@ -61,7 +60,8 @@ function getValue({
 function getCardConfigFactory(
   selectedIndex: number | number[],
   cardsAmount: number,
-  cardSize: { width: number; height: number }
+  cardSize: { width: number; height: number },
+  maxSpread: number
 ) {
   return (index: number) => {
     const isSelected = Array.isArray(selectedIndex)
@@ -74,9 +74,9 @@ function getCardConfigFactory(
 
     const widthForOneCard = cardSize.width - (cardSize.width / 100) * 30
     const maxWidth =
-      (cardsAmount * widthForOneCard) / 2 < MAX_X_VALUE
+      (cardsAmount * widthForOneCard) / 2 < maxSpread
         ? (cardsAmount * widthForOneCard) / 2
-        : MAX_X_VALUE
+        : maxSpread
 
     const rotateValue = getValue({
       maxValue: MAX_ROTATE_VALUE,
@@ -139,25 +139,26 @@ export default function PlayingCardsInput({ onChange, cards, userValue, name }: 
     }
     return -1
   }, [cards, userValue])
+  const maxSpread = Math.min(230, Math.max(60, (width - cardSize.width - 48) / 2))
 
   const [springs, api] = useSprings(
     cards.length,
-    getCardConfigFactory(chosenCardIndex, cards.length, cardSize),
-    [chosenCardIndex]
+    getCardConfigFactory(chosenCardIndex, cards.length, cardSize, maxSpread),
+    [chosenCardIndex, cards, cardSize, maxSpread]
   )
 
   const handleHover = useCallback(
     (index: number) => () => {
-      api.start(getCardConfigFactory([index, chosenCardIndex], cards.length, cardSize))
+      api.start(getCardConfigFactory([index, chosenCardIndex], cards.length, cardSize, maxSpread))
     },
-    [api, chosenCardIndex, cards.length, cardSize]
+    [api, chosenCardIndex, cards.length, cardSize, maxSpread]
   )
 
   const handleHoverEnd = useCallback(
     () => () => {
-      api.start(getCardConfigFactory(chosenCardIndex, cards.length, cardSize))
+      api.start(getCardConfigFactory(chosenCardIndex, cards.length, cardSize, maxSpread))
     },
-    [api, cards, cardSize, chosenCardIndex]
+    [api, cards, cardSize, chosenCardIndex, maxSpread]
   )
 
   const handleClick = useCallback(
@@ -200,14 +201,21 @@ export default function PlayingCardsInput({ onChange, cards, userValue, name }: 
             const card = cards[index]
             return (
               <animated.div
+                role='button'
+                tabIndex={0}
+                aria-label={`Vote ${card}`}
+                aria-pressed={userValue === card}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    handleClick(index)()
+                  }
+                }}
                 onMouseEnter={handleHover(index)}
                 onMouseLeave={handleHoverEnd()}
                 onClick={handleClick(index)}
-                key={index}
-                className={
-                  'z-1 emphasis-text card-background absolute cursor-pointer rounded-lg border border-primary-emphasis bg-white shadow-card' +
-                  styles.card
-                }
+                key={card}
+                className='z-1 emphasis-text card-background absolute cursor-pointer rounded-lg border border-primary-emphasis bg-white shadow-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-dark'
                 style={{
                   ...cardSize,
                   ...springProps,

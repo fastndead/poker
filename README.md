@@ -41,6 +41,27 @@ To use the application, follow these steps:
 5. Each team member selects a card representing their estimate for the task.
 6. Once all team members have submitted their estimates, the facilitator reveals everyone's estimates and leads a discussion to reach a consensus on the estimated effort required for the task.
 
+## Room settings
+
+Open **settings** in the room sidebar, or use the settings button beside the room code on mobile.
+Choose T-shirt sizes, Fibonacci, powers of two, or sequential cards and select **Apply settings**.
+The selection applies to everyone in the room, including players who join later. Changing it
+clears the current votes and starts a new round. Spectators can view the settings.
+Settings last while the room is occupied; new rooms use T-shirt sizes.
+
+## Tests and deployment
+
+After `npm ci`, run `npm run build:client && npm run build:server && npm test` to check
+the production build and multiplayer settings.
+
+For browser checks, install `npm install --no-save --package-lock=false @playwright/test@1.49.1`,
+run `npx playwright install chromium`, then `npx playwright test --config tests/playwright.config.cjs`.
+These checks cover desktop synchronization, vote resets, reloads, mobile controls, and all four decks.
+
+Pushing to `master` runs the **Semantic Release** GitHub Actions workflow. Lint, builds,
+multiplayer tests, and desktop/mobile browser tests must pass before release and Render deployment.
+The deploy job uses the existing `SERVICE_ID` and `RENDER_API_KEY` repository secrets.
+
 ## Contributing
 
 If you would like to contribute to the project, please follow these steps:

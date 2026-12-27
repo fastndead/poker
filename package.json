@@ -7,6 +7,7 @@
     "build": "npm install && npm run build:client && npm run build:server",
     "build:client": "vite build",
     "build:server": "npx tsc",
+    "test": "node --test tests/room-settings.test.cjs",
     "dev:client": "vite",
     "dev:server": "npx tsc --watch & nodemon -q build/server/index.js && fg",
     "dev": "concurrently \"npm run dev:client\" \"npm run dev:server\" -c \"bgBlue.blackBright.bold,bgMagenta.blackBright.bold\" --n \"client,server\"",

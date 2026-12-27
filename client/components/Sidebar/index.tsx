@@ -9,14 +9,16 @@ import SettingsHoverIcon from 'assets/settingsHover.svg'
 import { Link } from 'react-router-dom'
 import { useNotifications } from 'hooks/useNotifications'
 
-export default function Sidebar() {
+type Props = {
+  onOpenSettings?(): void
+}
+
+export default function Sidebar({ onOpenSettings }: Props) {
   const { addNotification } = useNotifications()
   const copyToClipboard = useCallback(() => {
     navigator.clipboard.writeText(window.location.href)
     addNotification({ type: 'success', text: 'Link has been successfuly copied' })
   }, [addNotification])
-
-  const areSettingsImplemented = false
 
   return (
     <div className='fixed inset-0 left-0 top-0 z-50 h-screen w-20 overflow-hidden bg-primary-idle'>
@@ -28,12 +30,13 @@ export default function Sidebar() {
             label='home'
           />
         </Link>
-        {areSettingsImplemented && (
+        {onOpenSettings && (
           <IconButton
             icon={<SettingsIcon />}
             hoverIcon={<SettingsHoverIcon />}
             className='mt-3.5'
             label='settings'
+            onClick={onOpenSettings}
           />
         )}
         <IconButton

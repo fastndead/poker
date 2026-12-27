@@ -3,15 +3,23 @@ import session from 'express-session'
 import path from 'path'
 import cors from 'cors'
 import { Server, Socket } from 'socket.io'
+import {
+  CARD_SYSTEMS,
+  CardSystemId,
+  DEFAULT_CARD_SYSTEM_ID,
+  isCardSystemId,
+  SettingsResponse,
+} from '../shared/cardSystems'
 
 const isDev = process.env.NODE_ENV !== 'production'
-const port = 8080
+const port = Number(process.env.PORT) || 8080
 
 const app: Express = express()
 
 const users: Record<string, Player> = {}
 
 const rooms: Record<string, { [userId: string]: Player }> = {}
+const roomSettings: Record<string, { cardSystemId: CardSystemId; isRevealed: boolean }> = {}
 
 const createNewUser = (name: string, id: string) => {
   console.log(`New user: ${name}`)
@@ -30,6 +38,10 @@ const createRoom = (name: string) => {
     throw 'Error: room name is incorrect. It should be 4 letters/digits'
   }
   rooms[name.toUpperCase()] = {}
+  roomSettings[name.toUpperCase()] = {
+    cardSystemId: DEFAULT_CARD_SYSTEM_ID,
+    isRevealed: false,
+  }
 }
 
 const broadcastUpdate = (socket: Socket, roomName: string) => {
@@ -97,7 +109,11 @@ io.on('connection', (socket) => {
   const sessionId = socket.request.session.id
 
   socket.on('mynameis', ({ name }: { name: string }) => {
-    createNewUser(name, sessionId)
+    if (users[sessionId]) {
+      users[sessionId].name = name
+    } else {
+      createNewUser(name, sessionId)
+    }
     socket.emit('mynameis', { name })
   })
 
@@ -110,6 +126,7 @@ io.on('connection', (socket) => {
   })
 
   socket.on('join', ({ roomName }: { roomName: string }) => {
+    roomName = roomName.toUpperCase()
     if (!users[sessionId]) {
       createNewUser('Anonimous', sessionId)
     }
@@ -125,7 +142,7 @@ io.on('connection', (socket) => {
 
     const room = rooms[roomName]
 
-    const isRoomFull = Object.keys(room).length >= 8
+    const isRoomFull = !room[sessionId] && Object.keys(room).length >= 8
 
     if (!isRoomFull) {
       room[sessionId] = users[sessionId]
@@ -136,17 +153,55 @@ io.on('connection', (socket) => {
       .filter((key) => key !== sessionId)
       .map((key) => room[key])
 
-    socket.emit('initial_state', { players: serializedRoom, spectator: isRoomFull, id: sessionId })
+    socket.emit('initial_state', {
+      players: serializedRoom,
+      spectator: isRoomFull,
+      id: sessionId,
+      ...roomSettings[roomName],
+      userValue: room[sessionId]?.value ?? null,
+    })
 
     broadcastUpdate(socket, roomName)
   })
 
-  socket.on('vote', ({ voteValue }: { voteValue: string }) => {
+  socket.on('update_settings', (
+    payload: unknown,
+    acknowledge?: (response: SettingsResponse) => void
+  ) => {
+    const reply = (response: SettingsResponse) => {
+      if (typeof acknowledge === 'function') acknowledge(response)
+    }
+    const cardSystemId = payload && typeof payload === 'object' && 'cardSystemId' in payload
+      ? payload.cardSystemId
+      : undefined
+    if (!isCardSystemId(cardSystemId)) {
+      reply({ ok: false, error: 'Choose a valid card system.' })
+      return
+    }
+
+    const roomName = [...socket.rooms].find((name) => rooms[name]?.[sessionId])
+    if (!roomName) {
+      reply({ ok: false, error: 'Only players in the room can change settings.' })
+      return
+    }
+
+    if (roomSettings[roomName].cardSystemId !== cardSystemId) {
+      roomSettings[roomName] = { cardSystemId, isRevealed: false }
+      Object.values(rooms[roomName]).forEach((player) => {
+        player.value = null
+      })
+      io.in(roomName).emit('settings_changed', { cardSystemId })
+    }
+    reply({ ok: true })
+  })
+
+  socket.on('vote', ({ voteValue }: { voteValue: string | null }) => {
     socket.rooms.forEach((roomName) => {
       try {
-        if (rooms[roomName]) {
-          rooms[roomName][sessionId].value = voteValue
-        }
+        if (!rooms[roomName]?.[sessionId]) return
+        const cards = CARD_SYSTEMS[roomSettings[roomName].cardSystemId].cards
+        if (voteValue !== null && !cards.includes(voteValue)) return
+        rooms[roomName][sessionId].value = voteValue
         socket.broadcast
           .to(roomName)
           .emit('player_voted', { value: voteValue, playerId: sessionId })
@@ -161,6 +216,8 @@ io.on('connection', (socket) => {
 
   socket.on('show_all', () => {
     socket.rooms.forEach((roomName) => {
+      if (!rooms[roomName]) return
+      roomSettings[roomName].isRevealed = true
       io.in(roomName).emit('show_all')
     })
   })
@@ -176,6 +233,7 @@ io.on('connection', (socket) => {
   socket.on('reset', () => {
     socket.rooms.forEach((roomName) => {
       if (rooms[roomName]) {
+        roomSettings[roomName].isRevealed = false
         Object.keys(rooms[roomName]).forEach((id) => {
           rooms[roomName][id].value = null
         })
@@ -185,12 +243,15 @@ io.on('connection', (socket) => {
   })
 
   socket.on('leave', ({ roomId }: { roomId: string }) => {
+    roomId = roomId.toUpperCase()
+    if (!socket.rooms.has(roomId)) return
+    socket.leave(roomId)
     if (rooms[roomId]) {
       delete rooms[roomId][sessionId]
-      if (Object.keys(rooms[roomId]).length === 0) {
+      socket.broadcast.to(roomId).emit('player_disconnect', { playerId: sessionId })
+      if (!io.sockets.adapter.rooms.get(roomId)?.size) {
         delete rooms[roomId]
-      } else {
-        broadcastUpdate(socket, roomId)
+        delete roomSettings[roomId]
       }
     }
   })
@@ -201,6 +262,10 @@ io.on('connection', (socket) => {
         if (rooms[roomName]) {
           delete rooms[roomName][sessionId]
           socket.broadcast.to(roomName).emit('player_disconnect', { playerId: sessionId })
+          if (io.sockets.adapter.rooms.get(roomName)?.size === 1) {
+            delete rooms[roomName]
+            delete roomSettings[roomName]
+          }
         }
       })
       delete users[sessionId]
