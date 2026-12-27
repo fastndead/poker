@@ -57,6 +57,11 @@ test('desktop settings sync the deck and clear votes in another browser', async 
     await expect(second.getByRole('radio', { name: /Fibonacci/ })).toBeChecked()
     await second.keyboard.press('Escape')
     await expect(second.getByRole('dialog')).not.toBeVisible()
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await openSettings(second)
+      await second.getByRole('button', { name: 'Close room settings' }).click()
+      await expect(second.getByRole('dialog', { name: 'Room settings' })).not.toBeVisible()
+    }
     expect(errors).toEqual([])
   } finally {
     await alice.close()

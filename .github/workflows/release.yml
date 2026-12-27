@@ -35,6 +35,7 @@ jobs:
           client/pages/room/constants.ts client/pages/room/features/RoomSettings/index.tsx
           client/pages/room/features/PlayingCardsInput.tsx/index.tsx
           client/components/CloseButton/index.tsx client/components/Modal/index.tsx
+          client/components/IconButton/index.tsx
           client/components/TextInput/index.tsx client/components/EnterNameModal/index.tsx
           client/pages/home/screens/MainScreen.tsx client/pages/home/Home.tsx
           client/pages/home/features/InputAnimated/index.tsx

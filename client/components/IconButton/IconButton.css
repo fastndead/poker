@@ -5,6 +5,7 @@
   .btn-icon .right-side { display: none; }
 
   .btn-icon button {
+    position: relative;
     display: flex;
     width: 44px;
     height: 44px;
@@ -22,6 +23,20 @@
     transform: translateY(-2px);
     background: #e8edfc;
   }
+
+  .btn-icon .icon-default,
+  .btn-icon .icon-hover {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .btn-icon .icon-hover { opacity: 0; }
+  .btn-icon.has-hover-icon:hover .icon-default { opacity: 0; }
+  .btn-icon.has-hover-icon:hover .icon-hover { opacity: 1; }
 
   .btn-icon label {
     margin-top: 8px;

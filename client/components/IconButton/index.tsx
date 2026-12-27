@@ -1,6 +1,6 @@
 import classNames from 'classnames'
 import './IconButton.css'
-import React, { ReactElement, useId, useState, useMemo } from 'react'
+import React, { ReactElement, useId } from 'react'
 
 type Props = {
   onClick?(): void
@@ -11,30 +11,36 @@ type Props = {
 }
 export default function IconButton({ icon, hoverIcon, onClick, className, label }: Props) {
   const id = useId()
-  const [isHovered, setHover] = useState(false)
-
-  const currentIcon = useMemo(() => {
-    if (!hoverIcon) {
-      return icon
-    }
-
-    return isHovered ? hoverIcon : icon
-  }, [isHovered])
   return (
     <div
-      className={classNames(className, 'btn-icon', 'flex', 'flex-col', 'items-center')}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className={classNames(className, 'btn-icon', 'flex', 'flex-col', 'items-center', {
+        'has-hover-icon': Boolean(hoverIcon),
+      })}
     >
       <div className='upper-side'></div>
       <div className='right-side-container'>
         <button
           id={id}
+          type='button'
+          aria-label={label}
           onClick={onClick}
           className={classNames('bg-secondary-idle', 'p-2.5', 'transition-all', 'cursor-pointer')}
           tabIndex={0}
         >
-          {currentIcon}
+          <span
+            className='icon-default'
+            aria-hidden='true'
+          >
+            {icon}
+          </span>
+          {hoverIcon && (
+            <span
+              className='icon-hover'
+              aria-hidden='true'
+            >
+              {hoverIcon}
+            </span>
+          )}
         </button>
         <div className='right-side'></div>
       </div>
