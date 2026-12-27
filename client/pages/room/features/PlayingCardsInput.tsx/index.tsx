@@ -125,13 +125,13 @@ function getCardConfigFactory(
 
 export default function PlayingCardsInput({ onChange, cards, userValue, name }: Props) {
   const [width] = useWindowSize()
-  const matchMedia = useMemo(() => window.matchMedia('(max-width: 1300px)'), [width])
+  const isCompact = width <= 1300
   const cardSize = useMemo(
     () => ({
-      width: matchMedia.matches ? 66 : 100,
-      height: matchMedia.matches ? 106 : 160,
+      width: isCompact ? 66 : 100,
+      height: isCompact ? 106 : 160,
     }),
-    [matchMedia]
+    [isCompact]
   )
   const chosenCardIndex = useMemo(() => {
     if (userValue) {

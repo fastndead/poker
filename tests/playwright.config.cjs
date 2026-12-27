@@ -1,4 +1,5 @@
 const { defineConfig } = require('@playwright/test')
+const path = require('node:path')
 
 module.exports = defineConfig({
   testDir: '.',
@@ -11,6 +12,7 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
+    cwd: path.resolve(__dirname, '..'),
     command: 'node build/server/index.js',
     env: { NODE_ENV: 'production', PORT: '3100' },
     url: 'http://127.0.0.1:3100',

@@ -59,7 +59,8 @@ run `npx playwright install chromium`, then `npx playwright test --config tests/
 These checks cover desktop synchronization, vote resets, reloads, mobile controls, and all four decks.
 
 Pushing to `master` runs the **Semantic Release** GitHub Actions workflow. Lint, builds,
-multiplayer tests, and desktop/mobile browser tests must pass before release and Render deployment.
+and multiplayer tests must pass before release and Render deployment.
+Desktop/mobile browser tests run in parallel with the release.
 The deploy job uses the existing `SERVICE_ID` and `RENDER_API_KEY` repository secrets.
 
 ## Contributing

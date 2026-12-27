@@ -1,4 +1,4 @@
-import express, { Express, NextFunction, Request, Response } from 'express'
+import express, { Express, Request, Response } from 'express'
 import session from 'express-session'
 import path from 'path'
 import cors from 'cors'
