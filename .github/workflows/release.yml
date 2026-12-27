@@ -104,3 +104,41 @@ jobs:
           service-id: ${{ secrets.SERVICE_ID }}
           api-key: ${{ secrets.RENDER_API_KEY }}
           wait-for-success: true
+
+  resolve_backlog:
+    name: Close resolved backlog
+    # One-time cleanup requested by the repository owner; later pushes skip this job.
+    if: contains(github.event.head_commit.message, '[resolve-backlog]')
+    needs: [browser_tests, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Record resolutions and close issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo
+            const runUrl = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`
+            const resolutions = [
+              [5, 'completed', 'Implemented room settings on desktop and mobile with T-shirt, Fibonacci, powers-of-two, and sequential decks. Changes synchronize across the room, clear existing votes, and persist for late joiners.'],
+              [7, 'completed', 'Implemented room hosting: the creator hosts, only the host can change settings/reveal results/start rounds, settings support manual handoff, and hosting passes automatically when the host leaves. Spectators cannot manage the room. Permissions are enforced on the server.'],
+              [9, 'completed', 'Added a coffee break card to every deck, including accessible click/keyboard selection, multiplayer synchronization, reveal, and reset. Adjusted the card fan to fit the larger decks on mobile.'],
+              [30, 'completed', 'The homepage is now a landing page with an illustrated hero, name entry, clear create/join actions, and responsive layout. Landing card clipping and modal close-button alignment have also been fixed.'],
+              [31, 'not_planned', 'Superseded by the owner-approved visual refresh: the current paper surfaces, typography, controls, and responsive layout define the app design. Migrating to the old unspecified Figma tokens is no longer planned.'],
+              [32, 'not_planned', 'Superseded by the owner-approved visual refresh. The old gradients in EmptyRoomBanner and InputAnimated were removed, so matching those gradients to the old Figma design no longer applies.'],
+            ]
+            for (const [issue_number, state_reason, resolution] of resolutions) {
+              const { data: issue } = await github.rest.issues.get({ ...repo, issue_number })
+              if (issue.state === 'closed') {
+                core.info(`#${issue_number} is already closed`)
+                continue
+              }
+              const body = `${resolution}\n\nProduction: https://poker-p0x6.onrender.com/\n\nValidation and deployment: ${runUrl}. Build, multiplayer tests, Chromium/WebKit browser checks, and Render deployment passed before this closure.`
+              const { data: comments } = await github.rest.issues.listComments({ ...repo, issue_number, per_page: 100 })
+              if (!comments.some(comment => comment.user?.login === 'github-actions[bot]' && comment.body === body)) {
+                await github.rest.issues.createComment({ ...repo, issue_number, body })
+              }
+              await github.rest.issues.update({ ...repo, issue_number, state: 'closed', state_reason })
+              core.info(`Closed #${issue_number}: ${state_reason}`)
+            }
