@@ -44,19 +44,25 @@ To use the application, follow these steps:
 ## Room settings
 
 Open **settings** in the room sidebar, or use the settings button beside the room code on mobile.
-Choose T-shirt sizes, Fibonacci, powers of two, or sequential cards and select **Apply settings**.
+The room creator is the host. Hosts can choose T-shirt sizes, Fibonacci, powers of two,
+or sequential cards and select **Apply settings**.
 The selection applies to everyone in the room, including players who join later. Changing it
-clears the current votes and starts a new round. Spectators can view the settings.
+clears the current votes and starts a new round. Other players and spectators can view settings.
+Every deck includes a **☕ coffee break** card, which can be selected and cleared like any other vote.
 Settings last while the room is occupied; new rooms use T-shirt sizes.
+
+Only the host can reveal results and start the next round. Results become available when
+every player has chosen a card. Hosts can pass controls to a teammate in settings. If the
+host leaves, hosting automatically passes to the next player. Spectators never inherit hosting.
 
 ## Tests and deployment
 
 After `npm ci`, run `npm run build:client && npm run build:server && npm test` to check
-the production build and multiplayer settings.
+the production build, multiplayer settings, host permissions, host handoff, and coffee voting.
 
 For browser checks, install `npm install --no-save --package-lock=false @playwright/test@1.49.1`,
 run `npx playwright install chromium webkit`, then `npx playwright test --config tests/playwright.config.cjs`.
-These checks cover desktop synchronization, vote resets, reloads, mobile controls, all four decks,
+These checks cover desktop synchronization, host handoff, vote resets, reloads, mobile controls, coffee voting, all four decks,
 and landing page rendering in Chromium and WebKit.
 
 Pushing to `master` runs the **Semantic Release** GitHub Actions workflow. Lint, builds,

@@ -18,6 +18,26 @@ import { useIsMobile } from 'hooks/useIsMobile'
 import RoomSettings from './features/RoomSettings'
 import SettingsIcon from 'assets/settings.svg'
 
+function requestRoomAction(event: string, payload?: Record<string, string>) {
+  return new Promise<void>((resolve, reject) => {
+    if (!socket.connected) {
+      reject(new Error('You are disconnected. Rejoin the room and try again.'))
+      return
+    }
+    const acknowledge = (error: Error | null, response?: SettingsResponse) => {
+      if (error || !response) {
+        reject(new Error('Could not reach the room. Check your connection and try again.'))
+      } else if (!response.ok) {
+        reject(new Error(response.error))
+      } else {
+        resolve()
+      }
+    }
+    if (payload) socket.timeout(5000).emit(event, payload, acknowledge)
+    else socket.timeout(5000).emit(event, acknowledge)
+  })
+}
+
 export function Room() {
   const { roomName } = useParams<{ roomName: string }>()
   const [players, setPlayers] = useState<Player[]>([])
@@ -26,6 +46,8 @@ export function Room() {
   const [cardSystemId, setCardSystemId] = useState<CardSystemId>(DEFAULT_CARD_SYSTEM_ID)
   const [isSettingsVisible, setIsSettingsVisible] = useState(false)
   const [userValue, setUserValue] = useState<Player['value']>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [hostId, setHostId] = useState<string | null>(null)
   const { addNotification } = useNotifications()
   const navigate = useNavigate()
 
@@ -58,18 +80,24 @@ export function Room() {
       cardSystemId,
       isRevealed,
       userValue,
+      id,
+      hostId,
     }: {
       players: Player[]
       spectator: boolean
       cardSystemId: CardSystemId
       isRevealed: boolean
       userValue: Player['value']
+      id: string
+      hostId: string | null
     }) => {
       setPlayers(players)
       setSpectatorMode(spectator)
       setCardSystemId(cardSystemId)
       setIsRevealed(isRevealed)
       setUserValue(userValue)
+      setUserId(id)
+      setHostId(hostId)
     }
 
     const handleUpdate = ({ players }: { players: Player[] }) => {
@@ -103,6 +131,7 @@ export function Room() {
     }
 
     const handleBusinessError = () => navigate('/')
+    const handleHostChanged = ({ hostId }: { hostId: string | null }) => setHostId(hostId)
     socket.on('connect', joinRoom)
     socket.on('initial_state', handleInitialState)
     socket.on('update', handleUpdate)
@@ -112,6 +141,7 @@ export function Room() {
     socket.on('reset', handleReset)
     socket.on('settings_changed', handleSettingsChanged)
     socket.on('business_error', handleBusinessError)
+    socket.on('host_changed', handleHostChanged)
     if (socket.connected) joinRoom()
 
     return () => {
@@ -124,28 +154,18 @@ export function Room() {
       socket.off('reset', handleReset)
       socket.off('settings_changed', handleSettingsChanged)
       socket.off('business_error', handleBusinessError)
+      socket.off('host_changed', handleHostChanged)
       socket.emit('leave', { roomId: roomName })
     }
   }, [name, roomName, navigate])
 
   const handleSaveSettings = useCallback((cardSystemId: CardSystemId) => {
-    return new Promise<void>((resolve, reject) => {
-      socket.timeout(5000).emit(
-        'update_settings',
-        { cardSystemId },
-        (error: Error | null, response: SettingsResponse) => {
-          if (error) {
-            reject(new Error('Could not reach the room. Check your connection and try again.'))
-          } else if (!response.ok) {
-            reject(new Error(response.error))
-          } else {
-            resolve()
-          }
-        }
-      )
-    })
+    return requestRoomAction('update_settings', { cardSystemId })
   }, [])
 
+  const handleTransferHost = useCallback((playerId: string) => {
+    return requestRoomAction('transfer_host', { playerId })
+  }, [])
   const handleUserCardChange = useCallback(
     (value: Player['value']) => {
       socket.emit('vote', { voteValue: value })
@@ -155,25 +175,39 @@ export function Room() {
   )
 
   const handleShowAll = useCallback(() => {
-    socket.emit('show_all')
-  }, [])
+    void requestRoomAction('show_all').catch((error: Error) => {
+      addNotification({ type: 'error', text: error.message })
+    })
+  }, [addNotification])
 
   const handleReset = useCallback(() => {
-    socket.emit('reset')
-  }, [])
+    void requestRoomAction('reset').catch((error: Error) => {
+      addNotification({ type: 'error', text: error.message })
+    })
+  }, [addNotification])
 
   const isMobile = useIsMobile()
+  const isHost = !spectatorMode && userId !== null && hostId === userId
+  const hostName = hostId === userId ? name : players.find(({ id }) => id === hostId)?.name
 
   return (
     <div className='room-shell'>
       {!isMobile && <Sidebar onOpenSettings={() => setIsSettingsVisible(true)} />}
       <div className='room-layout'>
         <header className='room-header'>
-          <a href='/'>
-            <h2 className='font-barriecito text-3xl text-secondary-dark'>
-              Planning poker
-            </h2>
-          </a>
+          <div>
+            <a href='/'>
+              <h2 className='font-barriecito text-3xl text-secondary-dark'>
+                Planning poker
+              </h2>
+            </a>
+            <p
+              className='mt-1 text-xs text-secondary-dark'
+              aria-live='polite'
+            >
+              {isHost ? 'You’re the host' : hostName ? `Host: ${hostName}` : 'Choosing a host…'}
+            </p>
+          </div>
           <div className='flex items-center gap-3'>
             <span className='room-code'>Room <strong>{roomName}</strong></span>
             {isMobile && (
@@ -194,10 +228,13 @@ export function Room() {
           userValue={userValue}
           onShowAll={handleShowAll}
           onReset={handleReset}
+          isHost={isHost}
+          hostId={hostId}
+          isSpectator={spectatorMode}
         />
         {!spectatorMode && (
           <PlayingCardsInput
-            name={name as string}
+            name={isHost ? `${name} · host` : name as string}
             onChange={handleUserCardChange}
             userValue={userValue}
             cards={CARD_SYSTEMS[cardSystemId].cards}
@@ -208,6 +245,9 @@ export function Room() {
         <RoomSettings
           cardSystemId={cardSystemId}
           spectatorMode={spectatorMode}
+          canEdit={isHost}
+          players={players}
+          onTransferHost={handleTransferHost}
           onClose={() => setIsSettingsVisible(false)}
           onSave={handleSaveSettings}
         />

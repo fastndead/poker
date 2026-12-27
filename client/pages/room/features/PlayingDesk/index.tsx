@@ -11,11 +11,16 @@ type Props = {
   players: Player[]
   userValue: Player['value']
   isRevealed: boolean
+  isHost: boolean
+  hostId: string | null
+  isSpectator: boolean
   onShowAll(): void
   onReset(): void
 }
 
-export default function PlayingDesk({ players, userValue, onShowAll, onReset, isRevealed }: Props) {
+export default function PlayingDesk({
+  players, userValue, onShowAll, onReset, isRevealed, isHost, hostId, isSpectator,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -55,11 +60,12 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
   )
 
   const canShowAll = useMemo(
-    () => Boolean(userValue && players.length && !players.find((player) => !player.value)),
-    [players, userValue]
+    () => Boolean((userValue || isSpectator) && !players.find((player) => !player.value)),
+    [players, userValue, isSpectator]
   )
+  const canControlRound = isHost && (canShowAll || isRevealed)
   const [showResultsButtonSprings] = useSpring(() => {
-    if (canShowAll) {
+    if (canControlRound) {
       return {
         from: {
           opacity: 0,
@@ -76,7 +82,7 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
         opacity: 0,
       },
     }
-  }, [canShowAll])
+  }, [canControlRound])
 
   return (
     <div className='table-stage relative flex min-h-0 w-full flex-1 items-center justify-center'>
@@ -90,7 +96,10 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
               <span className={player.value ? 'mini-card has-vote' : 'mini-card'}>
                 {player.value ? (isRevealed ? player.value : '?') : '–'}
               </span>
-              <span>{player.name}</span>
+              <span>
+                {player.name}
+                {player.id === hostId && <span className='host-badge'>host</span>}
+              </span>
             </div>
           ))}
         </div>
@@ -99,13 +108,21 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
         ref={ref}
         className='planning-table'
       >
-        {!players.length && <EmptyRoomBanner />}
-        {Boolean(players.length) && !canShowAll && (
+        {!players.length && !userValue && <EmptyRoomBanner />}
+        {(Boolean(players.length) || Boolean(userValue)) && !canControlRound && (
           <p className='text-center text-sm text-secondary-dark'>
-            {userValue ? 'Waiting for the others…' : 'Pick a card. Trust your instinct.'}
+            {isRevealed
+              ? 'The host will start the next round.'
+              : canShowAll
+                ? 'Waiting for the host to reveal…'
+                : userValue
+                  ? 'Waiting for the others…'
+                  : isSpectator
+                    ? 'Watching the room.'
+                    : 'Pick a card. Trust your instinct.'}
           </p>
         )}
-        {canShowAll && (
+        {canControlRound && (
           <animated.div
             style={{
               ...showResultsButtonSprings,
@@ -140,7 +157,10 @@ export default function PlayingDesk({ players, userValue, onShowAll, onReset, is
                 ...playersSprings[index],
               }}
             >
-              <span>{name}</span>
+              <span>
+                {name}
+                {id === hostId && <span className='host-badge'>host</span>}
+              </span>
             </animated.div>
           </div>
         )

@@ -3,58 +3,13 @@ import { animated, useSprings } from '@react-spring/web'
 import { Player } from 'pages/room/types'
 import { useWindowSize } from 'hooks/useWindowSize'
 import styles from './PlayingCardsInput.module.css'
+import { COFFEE_CARD } from '../../../../../shared/cardSystems'
 
 type Props = {
   cards: string[]
   userValue: string | null
   onChange(value: Player['value']): void
   name?: string
-}
-
-// todo i really wish i would refactor this shit, but for now it works
-const MAX_Y_VALUE = 1
-const MAX_ROTATE_VALUE = 30
-function getValue({
-  maxValue,
-  isCenter,
-  index,
-  length,
-  isSymmetrical,
-  isAccelerated,
-  step,
-}: {
-  maxValue: number
-  isCenter: boolean
-  index: number
-  length: number
-  isSymmetrical: boolean
-  isAccelerated?: boolean
-  step?: number
-}) {
-  if (isCenter) {
-    return 0
-  }
-
-  const isLeftSide = length / 2 > index
-  const lengthOfHalf = Math.floor(length / 2)
-  const isOdd = length % 2 !== 0
-  const absoluteIndex = isLeftSide
-    ? lengthOfHalf - index + 1
-    : isOdd
-      ? index - lengthOfHalf - 1
-      : index - lengthOfHalf
-
-  const actualStep = step || maxValue / lengthOfHalf
-
-  const absoluteResult = isAccelerated
-    ? absoluteIndex * actualStep + (absoluteIndex - 1) * 10
-    : absoluteIndex * actualStep
-
-  if (isSymmetrical) {
-    return isLeftSide ? -absoluteResult : absoluteResult
-  }
-
-  return absoluteResult
 }
 
 function getCardConfigFactory(
@@ -67,41 +22,13 @@ function getCardConfigFactory(
     const isSelected = Array.isArray(selectedIndex)
       ? selectedIndex.includes(index)
       : selectedIndex === index
-    const realIndex = index + 1
-    const length = cardsAmount
-    const isOdd = length % 2 !== 0
-    const isCenter = isOdd && Math.ceil(length / 2) === realIndex
-
-    const widthForOneCard = cardSize.width - (cardSize.width / 100) * 30
-    const maxWidth =
-      (cardsAmount * widthForOneCard) / 2 < maxSpread
-        ? (cardsAmount * widthForOneCard) / 2
-        : maxSpread
-
-    const rotateValue = getValue({
-      maxValue: MAX_ROTATE_VALUE,
-      isCenter,
-      index: realIndex,
-      length,
-      isSymmetrical: true,
-      step: 5,
-    })
-    const xValue = getValue({
-      maxValue: maxWidth,
-      isCenter,
-      index: realIndex,
-      length,
-      isSymmetrical: true,
-    })
-    const yValue = getValue({
-      maxValue: MAX_Y_VALUE,
-      isCenter,
-      index: realIndex,
-      length,
-      isSymmetrical: false,
-      isAccelerated: true,
-      step: 3,
-    })
+    const offset = index - (cardsAmount - 1) / 2
+    const distance = Math.abs(offset)
+    const widthForOneCard = cardSize.width * 0.7
+    const maxWidth = Math.min((cardsAmount * widthForOneCard) / 2, maxSpread)
+    const rotateValue = offset * 5
+    const xValue = offset * maxWidth / Math.max(1, (cardsAmount - 1) / 2)
+    const yValue = distance * 3 + Math.max(0, distance - 1) * 10
 
     if (isSelected) {
       const coef = 30
@@ -126,12 +53,14 @@ function getCardConfigFactory(
 export default function PlayingCardsInput({ onChange, cards, userValue, name }: Props) {
   const [width] = useWindowSize()
   const isCompact = width <= 1300
+  const isPhone = width <= 540
+  const isTiny = width < 360
   const cardSize = useMemo(
     () => ({
-      width: isCompact ? 66 : 100,
-      height: isCompact ? 106 : 160,
+      width: isTiny ? 44 : isPhone ? 50 : isCompact ? 66 : 100,
+      height: isTiny ? 74 : isPhone ? 84 : isCompact ? 106 : 160,
     }),
-    [isCompact]
+    [isCompact, isPhone, isTiny]
   )
   const chosenCardIndex = useMemo(() => {
     if (userValue) {
@@ -139,7 +68,7 @@ export default function PlayingCardsInput({ onChange, cards, userValue, name }: 
     }
     return -1
   }, [cards, userValue])
-  const maxSpread = Math.min(230, Math.max(60, (width - cardSize.width - 48) / 2))
+  const maxSpread = Math.min(230, Math.max(60, (width - cardSize.width - 72) / 2))
 
   const [springs, api] = useSprings(
     cards.length,
@@ -203,7 +132,8 @@ export default function PlayingCardsInput({ onChange, cards, userValue, name }: 
               <animated.div
                 role='button'
                 tabIndex={0}
-                aria-label={`Vote ${card}`}
+                aria-label={card === COFFEE_CARD ? 'Vote coffee break' : `Vote ${card}`}
+                title={card === COFFEE_CARD ? 'Coffee break' : card}
                 aria-pressed={userValue === card}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
@@ -221,7 +151,7 @@ export default function PlayingCardsInput({ onChange, cards, userValue, name }: 
                   ...springProps,
                 }}
               >
-                <div className='absolute inset-2/4 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center text-2xl font-normal'>
+                <div className={`absolute inset-2/4 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center text-2xl font-normal ${card === COFFEE_CARD ? 'coffee-value' : ''}`}>
                   {card}
                 </div>
               </animated.div>

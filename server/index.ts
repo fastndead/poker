@@ -19,7 +19,11 @@ const app: Express = express()
 const users: Record<string, Player> = {}
 
 const rooms: Record<string, { [userId: string]: Player }> = {}
-const roomSettings: Record<string, { cardSystemId: CardSystemId; isRevealed: boolean }> = {}
+const roomSettings: Record<string, {
+  cardSystemId: CardSystemId
+  isRevealed: boolean
+  hostId: string | null
+}> = {}
 
 const createNewUser = (name: string, id: string) => {
   console.log(`New user: ${name}`)
@@ -41,6 +45,7 @@ const createRoom = (name: string) => {
   roomSettings[name.toUpperCase()] = {
     cardSystemId: DEFAULT_CARD_SYSTEM_ID,
     isRevealed: false,
+    hostId: null,
   }
 }
 
@@ -78,7 +83,7 @@ app.post('/mynameis', (req: Request, res: Response) => {
 
   createNewUser(name, sessionId)
 
-  res.send(200)
+  res.sendStatus(200)
 })
 
 const server = app.listen(port, () => {
@@ -94,6 +99,44 @@ const io = new Server(server, {
 })
 
 io.engine.use(sessionMiddleware)
+
+type Acknowledge = (response: SettingsResponse) => void
+
+function reply(acknowledge: Acknowledge | undefined, response: SettingsResponse) {
+  if (typeof acknowledge === 'function') acknowledge(response)
+}
+
+function getHostedRoom(socket: Socket) {
+  const sessionId = socket.request.session.id
+  return [...socket.rooms].find((name) =>
+    rooms[name]?.[sessionId] && roomSettings[name]?.hostId === sessionId
+  )
+}
+
+function ensureHost(roomName: string) {
+  const settings = roomSettings[roomName]
+  if (!settings || (settings.hostId && rooms[roomName][settings.hostId])) return
+  settings.hostId = Object.keys(rooms[roomName])[0] ?? null
+  io.in(roomName).emit('host_changed', { hostId: settings.hostId })
+}
+
+function removePlayer(socket: Socket, roomName: string, remainingSockets: number) {
+  const room = rooms[roomName]
+  if (!room) return
+  const sessionId = socket.request.session.id
+  const hasOtherConnection = [...(io.sockets.adapter.rooms.get(roomName) ?? [])].some((id) =>
+    id !== socket.id && io.sockets.sockets.get(id)?.request.session.id === sessionId
+  )
+  if (!hasOtherConnection && room[sessionId]) {
+    delete room[sessionId]
+    socket.broadcast.to(roomName).emit('player_disconnect', { playerId: sessionId })
+    ensureHost(roomName)
+  }
+  if (remainingSockets === 0) {
+    delete rooms[roomName]
+    delete roomSettings[roomName]
+  }
+}
 
 export type Card = {
   value?: string
@@ -117,15 +160,11 @@ io.on('connection', (socket) => {
     socket.emit('mynameis', { name })
   })
 
-  socket.on('reveal', () => {
-    socket.rooms.forEach((roomName) => {
-      if (rooms[roomName]) {
-        socket.broadcast.to(roomName).emit('reveal')
-      }
-    })
-  })
-
   socket.on('join', ({ roomName }: { roomName: string }) => {
+    if (typeof roomName !== 'string' || !/^[a-z0-9]{4}$/i.test(roomName)) {
+      socket.emit('business_error', { error: 'Room codes must contain four letters or digits.' })
+      return
+    }
     roomName = roomName.toUpperCase()
     if (!users[sessionId]) {
       createNewUser('Anonimous', sessionId)
@@ -149,6 +188,7 @@ io.on('connection', (socket) => {
     }
 
     socket.join(roomName)
+    ensureHost(roomName)
     const serializedRoom = Object.keys(room)
       .filter((key) => key !== sessionId)
       .map((key) => room[key])
@@ -166,33 +206,48 @@ io.on('connection', (socket) => {
 
   socket.on('update_settings', (
     payload: unknown,
-    acknowledge?: (response: SettingsResponse) => void
+    acknowledge?: Acknowledge
   ) => {
-    const reply = (response: SettingsResponse) => {
-      if (typeof acknowledge === 'function') acknowledge(response)
-    }
     const cardSystemId = payload && typeof payload === 'object' && 'cardSystemId' in payload
       ? payload.cardSystemId
       : undefined
     if (!isCardSystemId(cardSystemId)) {
-      reply({ ok: false, error: 'Choose a valid card system.' })
+      reply(acknowledge, { ok: false, error: 'Choose a valid card system.' })
       return
     }
 
-    const roomName = [...socket.rooms].find((name) => rooms[name]?.[sessionId])
+    const roomName = getHostedRoom(socket)
     if (!roomName) {
-      reply({ ok: false, error: 'Only players in the room can change settings.' })
+      reply(acknowledge, { ok: false, error: 'Only the room host can change settings.' })
       return
     }
 
     if (roomSettings[roomName].cardSystemId !== cardSystemId) {
-      roomSettings[roomName] = { cardSystemId, isRevealed: false }
+      roomSettings[roomName] = { ...roomSettings[roomName], cardSystemId, isRevealed: false }
       Object.values(rooms[roomName]).forEach((player) => {
         player.value = null
       })
       io.in(roomName).emit('settings_changed', { cardSystemId })
     }
-    reply({ ok: true })
+    reply(acknowledge, { ok: true })
+  })
+
+  socket.on('transfer_host', (payload: unknown, acknowledge?: Acknowledge) => {
+    const roomName = getHostedRoom(socket)
+    if (!roomName) {
+      reply(acknowledge, { ok: false, error: 'Only the room host can pass hosting to another player.' })
+      return
+    }
+    const playerId = payload && typeof payload === 'object' && 'playerId' in payload
+      ? payload.playerId
+      : undefined
+    if (typeof playerId !== 'string' || !Object.prototype.hasOwnProperty.call(rooms[roomName], playerId)) {
+      reply(acknowledge, { ok: false, error: 'Choose a player who is still in this room.' })
+      return
+    }
+    roomSettings[roomName].hostId = playerId
+    io.in(roomName).emit('host_changed', { hostId: playerId })
+    reply(acknowledge, { ok: true })
   })
 
   socket.on('vote', ({ voteValue }: { voteValue: string | null }) => {
@@ -214,13 +269,22 @@ io.on('connection', (socket) => {
     })
   })
 
-  socket.on('show_all', () => {
-    socket.rooms.forEach((roomName) => {
-      if (!rooms[roomName]) return
-      roomSettings[roomName].isRevealed = true
-      io.in(roomName).emit('show_all')
-    })
-  })
+  const revealCards = (acknowledge?: Acknowledge) => {
+    const roomName = getHostedRoom(socket)
+    if (!roomName) {
+      reply(acknowledge, { ok: false, error: 'Only the room host can reveal cards.' })
+      return
+    }
+    if (Object.values(rooms[roomName]).some((player) => player.value === null)) {
+      reply(acknowledge, { ok: false, error: 'Wait for everyone to pick a card.' })
+      return
+    }
+    roomSettings[roomName].isRevealed = true
+    io.in(roomName).emit('show_all')
+    reply(acknowledge, { ok: true })
+  }
+  socket.on('show_all', revealCards)
+  socket.on('reveal', revealCards)
 
   socket.on('does_room_exist', ({ roomId }) => {
     if (rooms[roomId]) {
@@ -230,45 +294,36 @@ io.on('connection', (socket) => {
     }
   })
 
-  socket.on('reset', () => {
-    socket.rooms.forEach((roomName) => {
-      if (rooms[roomName]) {
-        roomSettings[roomName].isRevealed = false
-        Object.keys(rooms[roomName]).forEach((id) => {
-          rooms[roomName][id].value = null
-        })
-      }
-      io.in(roomName).emit('reset')
+  socket.on('reset', (acknowledge?: Acknowledge) => {
+    const roomName = getHostedRoom(socket)
+    if (!roomName) {
+      reply(acknowledge, { ok: false, error: 'Only the room host can start the next round.' })
+      return
+    }
+    roomSettings[roomName].isRevealed = false
+    Object.values(rooms[roomName]).forEach((player) => {
+      player.value = null
     })
+    io.in(roomName).emit('reset')
+    reply(acknowledge, { ok: true })
   })
 
   socket.on('leave', ({ roomId }: { roomId: string }) => {
     roomId = roomId.toUpperCase()
     if (!socket.rooms.has(roomId)) return
     socket.leave(roomId)
-    if (rooms[roomId]) {
-      delete rooms[roomId][sessionId]
-      socket.broadcast.to(roomId).emit('player_disconnect', { playerId: sessionId })
-      if (!io.sockets.adapter.rooms.get(roomId)?.size) {
-        delete rooms[roomId]
-        delete roomSettings[roomId]
-      }
-    }
+    removePlayer(socket, roomId, io.sockets.adapter.rooms.get(roomId)?.size ?? 0)
   })
 
   socket.on('disconnecting', () => {
     if (users[sessionId]) {
       socket.rooms.forEach((roomName) => {
-        if (rooms[roomName]) {
-          delete rooms[roomName][sessionId]
-          socket.broadcast.to(roomName).emit('player_disconnect', { playerId: sessionId })
-          if (io.sockets.adapter.rooms.get(roomName)?.size === 1) {
-            delete rooms[roomName]
-            delete roomSettings[roomName]
-          }
-        }
+        removePlayer(socket, roomName, (io.sockets.adapter.rooms.get(roomName)?.size ?? 1) - 1)
       })
-      delete users[sessionId]
+      const hasOtherConnection = [...io.sockets.sockets.values()].some((connection) =>
+        connection.id !== socket.id && connection.request.session.id === sessionId
+      )
+      if (!hasOtherConnection) delete users[sessionId]
     }
   })
 })

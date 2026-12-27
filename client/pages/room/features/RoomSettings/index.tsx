@@ -2,21 +2,28 @@ import React, { FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { CARD_SYSTEMS, CardSystemId } from '../../../../../shared/cardSystems'
 import styles from './RoomSettings.module.css'
 import CloseButton from 'components/CloseButton'
+import { Player } from '../../types'
 
 type Props = {
   cardSystemId: CardSystemId
   spectatorMode: boolean
+  canEdit: boolean
+  players: Player[]
+  onTransferHost(playerId: string): Promise<void>
   onClose(): void
   onSave(cardSystemId: CardSystemId): Promise<void>
 }
 
-export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onSave }: Props) {
+export default function RoomSettings({
+  cardSystemId, spectatorMode, canEdit, players, onTransferHost, onClose, onSave,
+}: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const descriptionId = useId()
   const [selectedId, setSelectedId] = useState(cardSystemId)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
+  const [nextHostId, setNextHostId] = useState('')
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -30,7 +37,7 @@ export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onS
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isSaving || spectatorMode) return
+    if (isSaving || !canEdit) return
     if (selectedId === cardSystemId) {
       onClose()
       return
@@ -43,6 +50,20 @@ export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onS
       onClose()
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save settings. Please try again.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function handleTransferHost() {
+    if (isSaving || !canEdit || !nextHostId) return
+    setIsSaving(true)
+    setError('')
+    try {
+      await onTransferHost(nextHostId)
+      setNextHostId('')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not change the host. Please try again.')
     } finally {
       setIsSaving(false)
     }
@@ -87,7 +108,7 @@ export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onS
         </p>
         <fieldset
           className='mt-6'
-          disabled={isSaving || spectatorMode}
+          disabled={isSaving || !canEdit}
         >
           <legend className='mb-3 font-semibold text-primary-dark'>Card system</legend>
           <div className={styles.options}>
@@ -132,9 +153,48 @@ export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onS
         </fieldset>
         <p className='mt-4 text-sm text-secondary-dark'>
           {spectatorMode
-            ? 'Spectators can view settings. Join as a player to change the card system.'
-            : 'Changing the card system starts a new round and clears all current votes.'}
+            ? 'Spectators can view settings. The host chooses the card system.'
+            : !canEdit
+              ? 'Only the room host can change settings and manage rounds.'
+              : 'Changing the card system starts a new round and clears all current votes.'}
         </p>
+        {canEdit && players.length > 0 && (
+          <div className='mt-6 border-t border-secondary-emphasis pt-5'>
+            <label
+              htmlFor={`${titleId}-host`}
+              className='block text-sm font-semibold text-primary-dark'
+            >
+              Pass hosting to a teammate
+            </label>
+            <div className='mt-2 flex flex-wrap gap-2'>
+              <select
+                id={`${titleId}-host`}
+                value={nextHostId}
+                onChange={(event) => setNextHostId(event.target.value)}
+                disabled={isSaving}
+                className='min-w-0 flex-1 rounded-xl border border-secondary-emphasis bg-white p-3 text-sm'
+              >
+                <option value=''>Choose a player</option>
+                {players.map((player) => (
+                  <option
+                    key={player.id}
+                    value={player.id}
+                  >
+                    {player.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type='button'
+                disabled={isSaving || !players.some(({ id }) => id === nextHostId)}
+                onClick={handleTransferHost}
+                className={styles.cancel}
+              >
+                Make host
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <p
             role='alert'
@@ -150,9 +210,9 @@ export default function RoomSettings({ cardSystemId, spectatorMode, onClose, onS
             disabled={isSaving}
             className={styles.cancel}
           >
-            {spectatorMode ? 'Close' : 'Cancel'}
+            {canEdit ? 'Cancel' : 'Close'}
           </button>
-          {!spectatorMode && (
+          {canEdit && (
             <button
               type='submit'
               disabled={isSaving || selectedId === cardSystemId}

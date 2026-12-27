@@ -240,6 +240,23 @@ input:focus-visible {
   color: #596ba4;
 }
 
+.host-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #e9edfa;
+  color: #596ba4;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.coffee-value {
+  font-family: system-ui, sans-serif;
+  text-shadow: none;
+  -webkit-text-stroke-width: 0;
+}
+
 .card-tray {
   flex-shrink: 0;
 }

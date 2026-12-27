@@ -36,11 +36,17 @@ async function connect(roomName, name = 'Player') {
 }
 
 function changeSettings(socket, cardSystemId) {
+  return roomAction(socket, 'update_settings', { cardSystemId })
+}
+
+function roomAction(socket, event, payload) {
   return new Promise((resolve, reject) => {
-    socket.timeout(5000).emit('update_settings', { cardSystemId }, (error, response) => {
+    const acknowledge = (error, response) => {
       if (error) reject(error)
       else resolve(response)
-    })
+    }
+    if (payload) socket.timeout(5000).emit(event, payload, acknowledge)
+    else socket.timeout(5000).emit(event, acknowledge)
   })
 }
 
@@ -83,6 +89,9 @@ test('settings sync to every participant, clear votes and persist for late joins
   first.socket.emit('vote', { voteValue: 'M' })
   assert.equal((await voteReceived).value, 'M')
   const revealed = nextEvent(second.socket, 'show_all')
+  const secondVote = nextEvent(first.socket, 'player_voted')
+  second.socket.emit('vote', { voteValue: 'S' })
+  await secondVote
   first.socket.emit('show_all')
   await revealed
 
@@ -96,6 +105,112 @@ test('settings sync to every participant, clear votes and persist for late joins
   assert.equal(lateJoin.state.cardSystemId, 'fibonacci')
   assert.equal(lateJoin.state.isRevealed, false)
   assert.ok(lateJoin.state.players.every((player) => player.value === null))
+})
+
+test('the creator is the host and other players cannot manage settings or rounds', async () => {
+  const host = await connect('HOST', 'Host')
+  const member = await connect('HOST', 'Member')
+  const outsider = await connect()
+  assert.equal(host.state.hostId, host.state.id)
+  assert.equal(member.state.hostId, host.state.id)
+  assert.equal((await roomAction(host.socket, 'show_all')).ok, false)
+  const voted = nextEvent(member.socket, 'player_voted')
+  host.socket.emit('vote', { voteValue: 'M' })
+  await voted
+  const otherVote = nextEvent(host.socket, 'player_voted')
+  member.socket.emit('vote', { voteValue: 'S' })
+  await otherVote
+  for (const client of [member, outsider]) {
+    assert.equal((await changeSettings(client.socket, 'fibonacci')).ok, false)
+    assert.equal((await roomAction(client.socket, 'show_all')).ok, false)
+    assert.equal((await roomAction(client.socket, 'reveal')).ok, false)
+    assert.equal((await roomAction(client.socket, 'reset')).ok, false)
+    assert.equal((await roomAction(client.socket, 'transfer_host', { playerId: member.state.id })).ok, false)
+  }
+  const unchanged = nextEvent(host.socket, 'initial_state')
+  host.socket.emit('join', { roomName: 'HOST' })
+  const state = await unchanged
+  assert.equal(state.isRevealed, false)
+  assert.equal(state.userValue, 'M')
+  assert.equal(state.players[0].value, 'S')
+  assert.equal((await roomAction(host.socket, 'show_all')).ok, true)
+  assert.equal((await roomAction(host.socket, 'reset')).ok, true)
+})
+
+test('the host can hand off controls only to an active player in the same room', async () => {
+  const host = await connect('PASS')
+  const member = await connect('PASS')
+  const otherRoom = await connect('ELSE')
+  for (const playerId of ['__proto__', 'constructor', 'missing', otherRoom.state.id]) {
+    assert.equal((await roomAction(host.socket, 'transfer_host', { playerId })).ok, false)
+  }
+  const update = nextEvent(member.socket, 'host_changed')
+  assert.equal((await roomAction(host.socket, 'transfer_host', { playerId: member.state.id })).ok, true)
+  assert.equal((await update).hostId, member.state.id)
+  assert.equal((await changeSettings(host.socket, 'fibonacci')).ok, false)
+  assert.equal((await changeSettings(member.socket, 'fibonacci')).ok, true)
+  const state = nextEvent(member.socket, 'initial_state')
+  member.socket.emit('join', { roomName: 'PASS' })
+  assert.equal((await state).hostId, member.state.id)
+})
+
+test('hosting passes automatically when the host leaves or disconnects', async () => {
+  for (const [roomName, disconnect] of [['LEAV', false], ['DISC', true]]) {
+    const host = await connect(roomName)
+    const member = await connect(roomName)
+    const update = nextEvent(member.socket, 'host_changed')
+    if (disconnect) host.socket.disconnect()
+    else host.socket.emit('leave', { roomId: roomName })
+    assert.equal((await update).hostId, member.state.id)
+    assert.equal((await changeSettings(member.socket, 'sequential')).ok, true)
+  }
+})
+
+test('spectators never inherit hosting and a new player can host an otherwise empty room', async () => {
+  const host = await connect('SPEC')
+  await changeSettings(host.socket, 'fibonacci')
+  const members = []
+  for (let index = 0; index < 7; index++) members.push(await connect('SPEC'))
+  const spectator = await connect('SPEC')
+  assert.equal(spectator.state.spectator, true)
+  assert.equal((await roomAction(host.socket, 'transfer_host', { playerId: spectator.state.id })).ok, false)
+  for (const member of members) {
+    const removed = nextEvent(spectator.socket, 'player_disconnect')
+    member.socket.emit('leave', { roomId: 'SPEC' })
+    assert.equal((await removed).playerId, member.state.id)
+  }
+  const noHost = nextEvent(spectator.socket, 'host_changed')
+  host.socket.emit('leave', { roomId: 'SPEC' })
+  assert.equal((await noHost).hostId, null)
+  assert.equal((await changeSettings(spectator.socket, 'tshirt')).ok, false)
+  const newHostEvent = nextEvent(spectator.socket, 'host_changed')
+  const newHost = await connect('SPEC')
+  assert.equal(newHost.state.hostId, newHost.state.id)
+  assert.equal((await newHostEvent).hostId, newHost.state.id)
+  assert.equal(newHost.state.cardSystemId, 'fibonacci')
+})
+
+test('coffee is a valid, revealable and resettable vote in every deck', async () => {
+  const host = await connect('CAFE')
+  const member = await connect('CAFE')
+  for (const system of ['tshirt', 'fibonacci', 'powersOfTwo', 'sequential']) {
+    await changeSettings(host.socket, system)
+    const voted = nextEvent(member.socket, 'player_voted')
+    host.socket.emit('vote', { voteValue: '☕' })
+    assert.equal((await voted).value, '☕')
+    const memberVote = nextEvent(host.socket, 'player_voted')
+    member.socket.emit('vote', { voteValue: '☕' })
+    await memberVote
+    const revealed = nextEvent(member.socket, 'show_all')
+    assert.equal((await roomAction(host.socket, 'show_all')).ok, true)
+    await revealed
+    const state = nextEvent(host.socket, 'initial_state')
+    host.socket.emit('join', { roomName: 'CAFE' })
+    const current = await state
+    assert.equal(current.userValue, '☕')
+    assert.equal(current.players[0].value, '☕')
+    assert.equal((await roomAction(host.socket, 'reset')).ok, true)
+  }
 })
 
 test('all presets work and an unchanged setting preserves the current round', async () => {
