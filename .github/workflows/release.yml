@@ -40,6 +40,7 @@ jobs:
           client/pages/home/features/InputAnimated/index.tsx
           client/pages/home/features/JoinRoomModal/index.tsx
           client/pages/home/components/CardsDecorations.tsx
+          client/pages/home/components/CardWhite.tsx
           client/pages/room/features/PlayingDesk/index.tsx
           client/pages/room/features/PlayingDesk/components/EmptyRoomBanner.tsx
       - name: Build
@@ -49,7 +50,7 @@ jobs:
   browser_tests:
     name: Browser checks
     needs: [build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -63,7 +64,7 @@ jobs:
       - name: Build
         run: npm run build:client && npm run build:server
       - name: Install browser test tools
-        run: npm install --no-save --package-lock=false @playwright/test@1.49.1 && npx playwright install --with-deps chromium
+        run: npm install --no-save --package-lock=false @playwright/test@1.49.1 && npx playwright install --with-deps chromium webkit
       - name: Test desktop and mobile settings
         run: npx playwright test --config tests/playwright.config.cjs
       - name: Upload UI screenshots and test results

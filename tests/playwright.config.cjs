@@ -7,6 +7,10 @@ module.exports = defineConfig({
   outputDir: path.resolve(__dirname, '../test-results'),
   workers: 1,
   retries: 0,
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+  ],
   use: {
     baseURL: 'http://127.0.0.1:3100',
     trace: 'retain-on-failure',

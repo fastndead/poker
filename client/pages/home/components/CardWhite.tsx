@@ -115,20 +115,19 @@ export default function CardWhite(props: HTMLAttributes<HTMLDivElement>) {
   }, [props.style?.scale, isMobile])
 
   return (
-    <animated.div style={{ ...translateYStyles }}>
-      <animated.div
-        ref={divRef}
-        className='card-secondary-background absolute rounded-lg border border-primary-emphasis bg-secondary-emphasis shadow-card'
-        style={{
-          height: 108,
-          width: 67,
-          backgroundColor: 'white',
-          ...props.style,
-          ...springs,
-          scale,
-          zIndex: 10,
-        }}
-      />
-    </animated.div>
+    <animated.div
+      ref={divRef}
+      className='card-secondary-background absolute rounded-lg border border-primary-emphasis bg-secondary-emphasis shadow-card'
+      style={{
+        height: 108,
+        width: 67,
+        backgroundColor: 'white',
+        ...props.style,
+        ...springs,
+        ...translateYStyles,
+        scale,
+        zIndex: 0,
+      }}
+    />
   )
 }

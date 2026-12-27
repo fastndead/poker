@@ -82,6 +82,8 @@ input:focus-visible {
 }
 
 .home-decoration {
+  position: absolute;
+  inset: 0;
   opacity: 0.28;
   pointer-events: none;
 }

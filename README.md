@@ -55,8 +55,9 @@ After `npm ci`, run `npm run build:client && npm run build:server && npm test` t
 the production build and multiplayer settings.
 
 For browser checks, install `npm install --no-save --package-lock=false @playwright/test@1.49.1`,
-run `npx playwright install chromium`, then `npx playwright test --config tests/playwright.config.cjs`.
-These checks cover desktop synchronization, vote resets, reloads, mobile controls, and all four decks.
+run `npx playwright install chromium webkit`, then `npx playwright test --config tests/playwright.config.cjs`.
+These checks cover desktop synchronization, vote resets, reloads, mobile controls, all four decks,
+and landing page rendering in Chromium and WebKit.
 
 Pushing to `master` runs the **Semantic Release** GitHub Actions workflow. Lint, builds,
 and multiplayer tests must pass before release and Render deployment.

@@ -13,6 +13,19 @@ async function openSettings(page) {
   await expect(page.getByRole('dialog', { name: 'Room settings' })).toBeVisible()
 }
 
+async function expectCenteredIcon(button) {
+  const offset = await button.evaluate((element) => {
+    const button = element.getBoundingClientRect()
+    const icon = element.querySelector('svg').getBoundingClientRect()
+    return {
+      x: button.x + button.width / 2 - icon.x - icon.width / 2,
+      y: button.y + button.height / 2 - icon.y - icon.height / 2,
+    }
+  })
+  expect(Math.abs(offset.x)).toBeLessThan(1)
+  expect(Math.abs(offset.y)).toBeLessThan(1)
+}
+
 test('desktop settings sync the deck and clear votes in another browser', async ({ browser }) => {
   const alice = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   const bob = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
@@ -84,6 +97,8 @@ for (const [device, width, height] of [['desktop', 1440, 1000], ['mobile', 375, 
     await page.setViewportSize({ width, height })
     await page.goto('/')
     await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('.base-background > div').last()).toHaveCSS('opacity', '1')
+    await page.waitForTimeout(1500)
     await expect(page.getByRole('heading', { name: 'A little planning, together.' })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath(`home-${device}.png`), fullPage: true })
@@ -92,10 +107,7 @@ for (const [device, width, height] of [['desktop', 1440, 1000], ['mobile', 375, 
     await expect(joinDialog).toBeVisible()
     const close = joinDialog.getByRole('button', { name: 'Close dialog' })
     await expect(close).toBeVisible()
-    const buttonBounds = await close.boundingBox()
-    const iconBounds = await close.locator('svg').boundingBox()
-    expect(Math.abs(buttonBounds.x + buttonBounds.width / 2 - iconBounds.x - iconBounds.width / 2)).toBeLessThan(1)
-    expect(Math.abs(buttonBounds.y + buttonBounds.height / 2 - iconBounds.y - iconBounds.height / 2)).toBeLessThan(1)
+    await expectCenteredIcon(close)
     await close.click()
     await expect(joinDialog).not.toBeVisible()
     await page.getByRole('button', { name: 'Join the room', exact: true }).click()
@@ -114,12 +126,34 @@ for (const [device, width, height] of [['desktop', 1440, 1000], ['mobile', 375, 
     const settings = page.getByRole('dialog', { name: 'Room settings' })
     await page.screenshot({ path: testInfo.outputPath(`settings-${device}.png`), fullPage: true })
     const settingsClose = settings.getByRole('button', { name: 'Close room settings' })
-    const settingsButtonBounds = await settingsClose.boundingBox()
-    const settingsIconBounds = await settingsClose.locator('svg').boundingBox()
-    expect(Math.abs(settingsButtonBounds.x + settingsButtonBounds.width / 2 - settingsIconBounds.x - settingsIconBounds.width / 2)).toBeLessThan(1)
-    expect(Math.abs(settingsButtonBounds.y + settingsButtonBounds.height / 2 - settingsIconBounds.y - settingsIconBounds.height / 2)).toBeLessThan(1)
+    await expectCenteredIcon(settingsClose)
     await settingsClose.click()
     await expect(settings).not.toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   })
 }
+
+test('decorative cards animate inside a full-size layer on tablet', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1366, height: 1024 })
+  await page.goto('/')
+  await expect(page.locator('.base-background > div').last()).toHaveCSS('opacity', '1')
+  const layer = page.locator('.home-decoration')
+  const cards = layer.locator(':scope > div')
+  await expect(cards).toHaveCount(11)
+  const geometry = await layer.evaluate((element) => {
+    const parent = element.getBoundingClientRect()
+    return {
+      width: parent.width,
+      height: parent.height,
+      cards: Array.from(element.children).map((card) => ({
+        width: card.offsetWidth,
+        height: card.offsetHeight,
+      })),
+    }
+  })
+  expect(geometry.width).toBeGreaterThanOrEqual(1366)
+  expect(geometry.height).toBeGreaterThanOrEqual(1024)
+  expect(geometry.cards.every((card) => card.width === 67 && card.height === 108)).toBe(true)
+  await page.waitForTimeout(2000)
+  await page.screenshot({ path: testInfo.outputPath('landing-tablet.png'), fullPage: true })
+})
